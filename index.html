@@ -4,53 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D Studio</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="theme.css">
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#e8ecf5;font:14px/1.45 system-ui,sans-serif}
-  canvas{display:block;touch-action:none}
-  button{font:inherit;min-height:36px}
-  #panel,#lib{max-height:calc(100% - 90px);overflow:auto}
-  #lib{top:12px;right:12px;width:290px;display:none}
-  #lib input[type=search]{width:100%;box-sizing:border-box;padding:8px;border-radius:6px;border:1px solid #2b3552;background:#0b1020;color:inherit;font:inherit}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
-  .grid button{margin:0;background:#1b2440}
-  .grid img{width:100%;display:block}
-  #edit{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);display:none;width:max-content;max-width:92%;text-align:center}
-  #toggle{position:fixed;left:12px;bottom:12px;opacity:.75}
-  #bar{position:fixed;left:12px;bottom:58px}
-  #bar button,.big{display:block;font:600 17px system-ui,sans-serif;padding:12px 16px}
-  .big{background:#1f9d6b;border-radius:8px;text-align:center;margin:8px 0;cursor:pointer}
-  #file{display:none}
-  a{color:#9ab4ff}
-  #min{min-width:36px}
-  #panel.mini{width:auto}
-  #panel.mini>:not(#min){display:none}
-  /* room for a host's banner along the bottom */
-  :root{--lift:0px}
-  #dir{bottom:calc(14px + var(--lift))} #toggle{bottom:calc(12px + var(--lift))} #cam{bottom:calc(12px + var(--lift))}
-  #bar{bottom:calc(58px + var(--lift))} #edit{bottom:calc(120px + var(--lift))}
-  #panel,#lib{max-height:calc(100% - 140px - var(--lift))}
-  .box{position:fixed;background:rgba(12,16,28,.85);border:1px solid #2b3552;border-radius:10px;padding:10px 12px}
-  #panel{top:12px;left:12px;width:270px}
-  button{background:#3d6bff;color:#fff;border:0;border-radius:6px;padding:7px 10px;margin:3px 3px 3px 0;cursor:pointer}
-  label{display:block;margin-top:6px} input[type=range]{width:100%}
-  #cam{position:fixed;right:12px;bottom:12px;width:180px;touch-action:none;cursor:move;z-index:5;transform:scaleX(-1);border-radius:10px;border:1px solid #2b3552;display:none}
-  #dir{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap}
-  body,button{font-family:"Segoe UI",system-ui,sans-serif}
-  .box{background:rgba(18,18,18,.94);border-color:#555;border-radius:2px;color:#eee}
-  button,.big{background:#2d2d2d!important;color:#eee!important;border:1px solid #6a6a6a!important;border-radius:2px!important}
-  button:active{background:#eee!important;color:#000!important}
-  input[type=range]{accent-color:#ddd}
-  a{color:#fff}
-  #start{background:#eee!important;color:#000!important;font-weight:600}
-  #hint{margin:2px 0 6px;font-weight:600;animation:bob .7s ease-in-out infinite alternate}
-  @keyframes bob{to{transform:translateY(5px)}}
-  #cam{border-color:#888;border-radius:2px}
-  #choose{position:fixed;inset:0;z-index:15;background:#000;display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:center;align-content:center;padding:20px;overflow:auto}
-  #choose h1{width:100%;text-align:center;font-weight:400;margin:0}
-  #choose button{width:min(360px,90vw);padding:22px;font-size:16px;cursor:pointer;background:#141414!important}
-  #choose button:active{background:#333!important;color:#fff!important}
-  #choose svg{width:100%;height:190px;stroke:#eee;fill:none;stroke-width:3}
-  #choose b{display:block;font-size:24px;margin:10px 0 4px}
+  :root{--lift:0px} /* room for a host's banner along the bottom */
+  .box{position:fixed;padding:16px}
+  #panel,#lib{max-height:calc(100% - 100px - var(--lift));overflow:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+  #panel{top:14px;left:14px;width:304px} #lib{top:14px;right:14px;width:324px;display:none;max-height:calc(100% - 28px - var(--lift))}
+  #panel b,#lib b{font-size:16px;font-weight:600;white-space:nowrap}
+  #panel>b{letter-spacing:-.01em} #tohome{padding:10px 11px}
+  #panel button,#lib button{margin:0 4px 8px 0}
+  #status{color:var(--text-2);margin:4px 0 8px}
+  #hint{margin:0 0 10px;font-weight:600;color:var(--amber-hi);animation:bob .7s ease-in-out infinite alternate}
+  @keyframes bob{to{transform:translateY(4px)}}
+  label{display:block;margin:12px 0 0} #panel input[type=range]{display:block;width:100%;margin:12px 0 6px}
+  small{display:block;color:var(--text-2);font-size:13px;line-height:1.55;margin-top:8px}
+  #min{min-width:44px} #panel.mini{width:auto} #panel.mini>:not(#min){display:none}
+  #lib header{display:flex;justify-content:space-between;align-items:center} #lib header button{margin:0}
+  .big{display:block;text-align:center;font-weight:600;font-size:16px;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:14px;margin:12px 0 0;cursor:pointer}
+  .big:hover{border-color:var(--amber-deep)} #file{display:none}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0} #lib .grid button{margin:0} .grid img{width:100%;display:block;border-radius:6px}
+  #lib p{margin:14px 0 8px} #q{width:100%} #found:empty{display:none}
+  #lib .credit{color:var(--text-3);margin-bottom:10px}
+  #edit{left:50%;bottom:calc(120px + var(--lift));transform:translateX(-50%);display:none;width:max-content;max-width:92%;text-align:center} #edit button{margin:4px 2px 0}
+  #toggle{position:fixed;left:14px;bottom:calc(14px + var(--lift))}
+  #dir{left:50%;bottom:calc(14px + var(--lift));transform:translateX(-50%);white-space:nowrap;border-radius:999px;padding:11px 20px}
+  #cam{position:fixed;right:14px;bottom:calc(14px + var(--lift));width:180px;touch-action:none;cursor:move;z-index:5;transform:scaleX(-1);border-radius:10px;border:1px solid var(--amber-deep);box-shadow:0 8px 20px #000;display:none}
+
+  /* home: choose where to go */
+  #choose{position:fixed;inset:0;z-index:15;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,370px));gap:22px;justify-content:center;align-content:center;align-items:stretch;padding:24px;
+    background:radial-gradient(ellipse at 50% 55%,rgba(232,165,88,.16),transparent 65%),var(--bg)}
+  #choose h1{grid-column:1/-1;text-align:center;font-weight:600;font-size:34px;margin:0 0 30px;color:var(--text)}
+  #choose h1:after{content:"";display:block;width:160px;height:7px;margin:14px auto 0;background:radial-gradient(circle,var(--amber-hi) 2.5px,transparent 3.5px),linear-gradient(90deg,transparent,var(--amber),transparent) center/100% 1px no-repeat}
+  #choose button{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:34px 24px 26px;border-radius:18px;background:var(--panel);border:1px solid var(--border-soft);box-shadow:0 14px 34px rgba(0,0,0,.45);font-weight:400;font-size:15px;line-height:1.5;color:var(--text-2);transition:transform .18s,box-shadow .18s,border-color .18s}
+  #choose button:before{content:"";position:absolute;left:0;right:0;top:0;height:9px;background:linear-gradient(180deg,var(--wood-hi),var(--wood) 40%,transparent)}
+  /* the glow and pop-out: under the mouse or pen, under your finger, or from the keyboard */
+  #choose button.lit,#choose button:focus-visible{transform:translateY(-8px) scale(1.03);border-color:var(--amber);background:var(--panel);box-shadow:0 0 44px rgba(232,165,88,.38),0 18px 40px rgba(0,0,0,.5),inset 0 0 26px rgba(232,165,88,.07)}
+  @media (hover:hover){ #choose button:hover{transform:translateY(-8px) scale(1.03);border-color:var(--amber);background:var(--panel);box-shadow:0 0 44px rgba(232,165,88,.38),0 18px 40px rgba(0,0,0,.5),inset 0 0 26px rgba(232,165,88,.07)} }
+  #choose svg{width:100%;height:170px;stroke:var(--amber);fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round;transition:filter .18s,stroke .18s}
+  #choose button:hover svg,#choose button.lit svg{stroke:var(--amber-hi);filter:drop-shadow(0 0 6px var(--amber-glow))}
+  #choose b{display:block;font-size:24px;font-weight:600;color:var(--text);margin:28px 0 6px}
+  @media (max-width:760px){ #choose{grid-template-columns:minmax(0,370px);align-content:start} #choose svg{height:130px} #choose h1{font-size:28px;margin-bottom:8px} }
 </style>
 </head>
 <body>
@@ -73,36 +67,37 @@
   <button id="gostudio"><svg viewBox="0 0 320 190" aria-hidden="true"><path d="M20 20h60v110H20zM240 20h60v110h-60z"/><circle cx="50" cy="55" r="14"/><circle cx="50" cy="100" r="22"/><circle cx="270" cy="55" r="14"/><circle cx="270" cy="100" r="22"/><path d="M70 140h180l15 40H55zM110 148v24M140 148v24M170 148v24M200 148v24M102 154h16M132 166h16M162 152h16M192 162h16M115 40h90v55h-90zM125 70l12-14 12 22 12-30 12 24 12-10"/></svg><b>Sound Studio</b>Place speakers and subs, then listen with your head</button>
   <button id="golive"><svg viewBox="0 0 320 190" aria-hidden="true"><path d="M60 120h200v30H60zM30 30h35v100H30zM255 30h35v100h-35zM60 20h200M75 20l30 60M245 20l-30 60"/><circle cx="47" cy="55" r="9"/><circle cx="47" cy="80" r="9"/><circle cx="47" cy="105" r="9"/><circle cx="272" cy="55" r="9"/><circle cx="272" cy="80" r="9"/><circle cx="272" cy="105" r="9"/><circle cx="160" cy="75" r="12"/><path d="M160 87v33M80 170h30M145 170h30M210 170h30"/></svg><b>Live Stage</b>See the speakers in 3D and hear them as you turn</button>
 </div>
-<div id="panel" class="box">
-  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 12</b>
+<div id="panel" class="box float">
+  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 13</b>
   <div id="status">Loading 3D scene…</div>
-  <button id="start">◉ Start head tracking</button><div id="hint">⬆ Tap here so the room follows your head</div><button id="center">Recenter (C)</button><button id="full">Full screen (F)</button><button id="openlib">Objects / Upload</button>
+  <button id="start" class="primary">● Start head tracking</button><div id="hint">↑ Tap here so the room follows your head</div><button id="center">Recenter (C)</button><button id="full">Full screen (F)</button><button id="openlib">Objects / Upload</button>
   <label>Turn sensitivity <span id="gv">3.0</span>×<input id="gain" type="range" min="1" max="6" step="0.5" value="3"></label>
   <label>Lean zoom <input id="zoom" type="range" min="0" max="3" step="0.25" value="1.5"></label>
   <label>Movement strength <input id="move" type="range" min="1" max="4" step="0.25" value="2"></label>
-  <small>Drag your camera picture to move it; double-tap it to change its size.</small><br>
+  <small>Drag your camera picture to move it; double-tap it to change its size.</small>
   <small>Tap an object to select it, drag to move it. Without the camera, drag empty space to look around. Video stays on your device.</small>
 </div>
-<div id="dir" class="box">Looking: ahead</div>
+<div id="dir" class="box float">Looking: ahead</div>
 <video id="cam" playsinline muted></video>
-<button id="toggle">Hide / show menus</button>
-<div id="lib" class="box">
-  <b>Objects</b> <button id="closelib">Close</button>
-  <label class="big" for="file">⬆ Upload a 3D model</label>
+<button id="toggle" class="float">Hide / show menus</button>
+<div id="lib" class="box float">
+  <header><b>Objects</b><button id="closelib">Close</button></header>
+  <label class="big" for="file"><em class="a">↑</em>Upload a 3D model</label>
   <input id="file" type="file" multiple>
   <small>.glb, .stl or .obj. For .gltf, select its .bin and image files too.</small>
   <div class="grid" id="builtins"></div>
   <p><b>Search online library</b></p>
   <input id="q" type="search" placeholder="chair, plant, barrel… then press Enter">
   <div id="found" class="grid"></div>
-  <small id="libmsg"></small><br>
-  <small>Powered by <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a></small><br>
+  <small id="libmsg"></small>
+  <small class="credit">Powered by <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a></small>
   <button id="clear">Remove all objects</button><button id="demo">Hide demo shapes</button>
 </div>
-<div id="edit" class="box"><b id="selname"></b><br>
+<div id="edit" class="box float"><b id="selname"></b><br>
   <button data-a="big">Bigger</button><button data-a="small">Smaller</button><button data-a="left">Turn ⟲</button><button data-a="right">Turn ⟳</button><button data-a="tip">Tip over</button><button data-a="near">Closer</button><button data-a="far">Farther</button><button data-a="spin">Spin</button><button data-a="copy">Copy</button><button data-a="del">Delete</button><button data-a="done">Done</button>
 </div>
 <script src="camera.js"></script>
+<script src="theme.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 
 <script type="module">
@@ -118,7 +113,7 @@ const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x000000);
+scene.background = new THREE.Color(0x05070d);
 const camera = new THREE.PerspectiveCamera();
 const world = new THREE.Group(); world.matrixAutoUpdate = false; scene.add(world);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x223355, 2.2));
@@ -135,8 +130,8 @@ function label(text, color){
 }
 const demo = new THREE.Group(); world.add(demo);
 // Six grid walls around the viewer, each with its own color and name
-[['FRONT',0x9a9a9a,[0,0,-1]],['BEHIND',0x9a9a9a,[0,0,1]],['LEFT',0x9a9a9a,[-1,0,0]],
- ['RIGHT',0x9a9a9a,[1,0,0]],['UP',0x9a9a9a,[0,1,0]],['DOWN',0x9a9a9a,[0,-1,0]]].forEach(([name,col,d])=>{
+[['FRONT',0x4d7cff,[0,0,-1]],['BEHIND',0xff5c8a,[0,0,1]],['LEFT',0x35d0a0,[-1,0,0]],
+ ['RIGHT',0xffb020,[1,0,0]],['UP',0xb37bff,[0,1,0]],['DOWN',0x55c8e8,[0,-1,0]]].forEach(([name,col,d])=>{
   const dir = new THREE.Vector3(...d);
   const grid = new THREE.GridHelper(R*2, 20, col, col);
   grid.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir);
@@ -148,7 +143,7 @@ const demo = new THREE.Group(); world.add(demo);
   // shapes clustered on each side
   for(let i=0;i<10;i++){
     const geo = [new THREE.IcosahedronGeometry(3),new THREE.BoxGeometry(4,4,4),new THREE.TorusGeometry(2.6,1,12,32)][i%3];
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:col,roughness:.35,metalness:.2}));
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:col,roughness:.3,metalness:.25,emissive:col,emissiveIntensity:.16}));
     const a = i/10*Math.PI*2, side = new THREE.Vector3(d[1]?1:0, d[1]?0:1, 0), side2 = new THREE.Vector3().crossVectors(dir,side);
     m.position.copy(CENTER).addScaledVector(dir, 40+(i%4)*5).addScaledVector(side,Math.cos(a)*24).addScaledVector(side2,Math.sin(a)*24);
     m.userData.spin = .2+(i%5)*.1; demo.add(m);
@@ -157,10 +152,10 @@ const demo = new THREE.Group(); world.add(demo);
 // Depth objects near the screen, where the window effect is strongest
 for(let i=0;i<14;i++){
   const z = 6 - i*2.2, x = Math.sin(i*2.4)*8, y = Math.cos(i*1.7)*4;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(.7,24,16), new THREE.MeshStandardMaterial({color:new THREE.Color().setHSL(0,0,.35+i/28)}));
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(.7,24,16), new THREE.MeshStandardMaterial({color:new THREE.Color().setHSL(i/14,.85,.6),emissive:new THREE.Color().setHSL(i/14,.85,.6),emissiveIntensity:.22,roughness:.25,metalness:.2}));
   ball.position.set(x,y,z); demo.add(ball);
   demo.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,y,z),new THREE.Vector3(x,y,-40)]),
-    new THREE.LineBasicMaterial({color:0x555555})));
+    new THREE.LineBasicMaterial({color:new THREE.Color().setHSL(i/14,.55,.5),transparent:true,opacity:.7})));
 }
 
 const target = {x:0,y:0,z:30,yaw:0,pitch:0,zoom:1}, now = {...target};
@@ -283,9 +278,14 @@ for(const [name,make] of Object.entries(builtins)){
 }
 $('min').onclick = () => { const m = $('panel').classList.toggle('mini');
   $('min').textContent = m ? '☰ Menu' : '–'; if(m) $('lib').style.display = 'none'; };
-$('go3d').onclick = () => $('choose').style.display = 'none';
-$('gostudio').onclick = () => location.href = 'studio.html';
-$('golive').onclick = () => location.href = 'stage.html';
+// a card glows while you point at it or press it, then opens
+const cards = [...$('choose').querySelectorAll('button')], unlight = () => cards.forEach(c=>c.classList.remove('lit'));
+for(const c of cards){ c.addEventListener('pointerdown',()=>{ unlight(); c.classList.add('lit'); }); c.addEventListener('pointercancel',unlight); c.addEventListener('pointerleave',unlight); }
+addEventListener('pageshow',unlight);
+const open = fn => setTimeout(()=>{ unlight(); fn(); },180);
+$('go3d').onclick = () => open(()=>$('choose').style.display = 'none');
+$('gostudio').onclick = () => open(()=>location.href = 'studio.html');
+$('golive').onclick = () => open(()=>location.href = 'stage.html');
 $('tohome').onclick = () => $('choose').style.display = '';
 if(location.hash === '#home') $('splash')?.remove();
 $('openlib').onclick = () => $('lib').style.display = 'block';

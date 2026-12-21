@@ -4,23 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live Stage</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="theme.css">
 <style>
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;overflow:hidden;background:#14100d;color:#f3ece3;font:14px/1.35 Inter,-apple-system,"Segoe UI",Roboto,sans-serif}
-  canvas{display:block;touch-action:none}
-  button,select,input[type=text],.file{font-weight:500;font-size:14px;font-family:inherit;color:#f3ece3;background:#241d17;border:1px solid #4a3a2c;border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer;touch-action:manipulation;user-select:none}
-  .bar{position:fixed;display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:7px 9px;background:rgba(33,26,21,.9);border:1px solid #3a2e24;border-radius:14px}
-  #top{top:8px;left:8px;right:8px} #bottom{bottom:8px;left:8px;right:8px}
-  #top b{font-size:19px;font-weight:500;margin-right:auto}
-  #status{color:#c9bba9}
-  #track{background:linear-gradient(180deg,#ffd9a6,#e8a558);color:#2a1a0c;font-weight:600;border-radius:999px}
-  input[type=range]{accent-color:#e8a558;width:90px;vertical-align:middle}
-  input[type=text]{flex:1;min-width:140px;background:#171310}
-  #edit{left:50%;transform:translateX(-50%);bottom:var(--above,130px);display:none;width:max-content;max-width:94%;justify-content:center}
-  #walk{position:fixed;left:10px;bottom:var(--above,130px);display:grid;grid-template-columns:repeat(3,44px);gap:4px}
-  #walk button{padding:0;height:44px;opacity:.85}
+  .file{font-weight:500;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:10px 13px;min-height:44px;line-height:22px;cursor:pointer}
+  .file:hover{border-color:var(--amber-deep)}
+  .bar{position:fixed;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  #top{top:12px;left:12px;right:12px;padding:8px 10px} #bottom{bottom:12px;left:12px;right:12px;padding:14px;border-radius:16px}
+  #top b{font-size:20px;font-weight:600;margin:0 auto 0 4px}
+  #status{color:var(--text-2);margin-right:6px}
+  #bottom label:not(.file){display:flex;align-items:center;gap:10px;margin-right:8px}
+  #bottom input[type=range]{width:136px}
+  input[type=text]{flex:1;min-width:150px}
+  #edit{left:50%;transform:translateX(-50%);bottom:var(--above,140px);display:none;width:max-content;max-width:94%;justify-content:center;padding:8px 10px}
+  #walk{position:fixed;left:12px;bottom:var(--above,140px);display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:8px}
+  #walk button{padding:0;min-height:52px;border-radius:12px;color:var(--amber)}
   .way{position:fixed;transform:translateY(-50%);background:rgba(232,165,88,.92);color:#2a1a0c;font-weight:600;border-radius:999px;padding:6px 12px;pointer-events:none}
-  #cam{position:fixed;right:14px;bottom:var(--above,130px);width:132px;transform:scaleX(-1);border:1px solid #b97a35;border-radius:10px;touch-action:none;cursor:move}
+  #cam{position:fixed;right:14px;bottom:var(--above,130px);width:132px;transform:scaleX(-1);border:1px solid var(--amber-deep);border-radius:10px;touch-action:none;cursor:move}
   #cam.off{opacity:0;pointer-events:none;width:2px}
   #keys{position:fixed;left:8px;right:8px;bottom:var(--above,130px);z-index:6;display:none;background:#211a15;border:1px solid #4a3a2c;border-radius:14px;padding:7px}
   #keys header{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:7px} #keys header b{margin-right:auto;font-weight:500}
@@ -34,12 +34,12 @@
 </style>
 </head>
 <body>
-<div id="top" class="bar">
+<div id="top" class="bar float">
   <button id="home">‹ Home</button><b>Live Stage</b><span id="status">Put on your earbuds, pick a place, press Play.</span>
-  <select id="venue" aria-label="Place"></select><button id="track">● Start head tracking</button><button id="center">Recenter</button>
+  <select id="venue" aria-label="Place"></select><button id="track" class="primary">● Start head tracking</button><button id="center">Recenter</button>
 </div>
-<div id="bottom" class="bar">
-  <button id="play">▶ Play</button><button id="song">★ Hood (demo song)</button><button id="demo">Guitar demo</button><button id="piano">🎹 Play keyboard</button>
+<div id="bottom" class="bar float">
+  <button id="play"><em class="a">▶</em>Play</button><button id="song"><em class="a">★</em>Hood (demo song)</button><button id="demo">Guitar demo</button><button id="piano">🎹 Play keyboard</button>
   <label class="file">Upload your own music<input id="file" type="file" accept="audio/*" hidden></label>
   <input id="url" type="text" placeholder="Direct audio link (.mp3)"><button id="addurl">Play link</button>
   <select id="add" aria-label="Add to the room"><option value="">＋ Add to the room…</option><option value="monitor">Studio monitor</option><option value="pa">PA speaker on a stand</option><option value="array">Line array</option><option value="sub">Subwoofer</option><option value="wedge">Floor wedge</option><option value="keys">Keyboard on a stand</option></select>
@@ -49,8 +49,8 @@
   <label>Walk strength <input id="stride" type="range" min="1" max="8" step="0.5" value="4"></label>
   <button id="hide">Hide menus</button>
 </div>
-<div id="edit" class="bar"><b id="selname"></b><button data-a="up">Raise</button><button data-a="down">Lower</button><button data-a="turn">Turn ⟳</button><button data-a="side">Channel</button><button data-a="del">Remove</button><button data-a="done">Done</button></div>
-<div id="walk"><span></span><button data-w="f" aria-label="Walk forward">▲</button><span></span><button data-w="l" aria-label="Step left">◀</button><button data-w="b" aria-label="Walk back">▼</button><button data-w="r" aria-label="Step right">▶</button></div>
+<div id="edit" class="bar float"><b id="selname"></b><button data-a="up">Raise</button><button data-a="down">Lower</button><button data-a="turn">Turn ⟳</button><button data-a="side">Channel</button><button data-a="del">Remove</button><button data-a="done">Done</button></div>
+<div id="walk"><span></span><button data-w="f" aria-label="Walk forward">▲</button><span></span><button data-w="l" aria-label="Step left">◀</button><span></span><button data-w="r" aria-label="Step right">▶</button><span></span><button data-w="b" aria-label="Walk back">▼</button></div>
 <div id="keys"><header><b>Keyboard</b><button id="lower">‹ Octave</button><button id="higher">Octave ›</button>
   <select id="voice" aria-label="Sound"><option>Piano</option><option>Organ</option><option>Synth lead</option><option>Strings</option></select>
   <button id="midi">Connect my USB keyboard</button><button id="closekeys">Close</button></header><div id="board"></div></div>
@@ -59,6 +59,7 @@
 <audio id="audio" crossorigin="anonymous" loop></audio>
 <script src="guitar.js"></script>
 <script src="camera.js"></script>
+<script src="theme.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 const $ = id => document.getElementById(id), say = t => $('status').textContent = t, audio = $('audio');
@@ -278,7 +279,7 @@ const playDemo = () => play(SONG,'Hood');
 $('song').onclick = playDemo;
 $('demo').onclick = () => play(demo ||= guitarDemo(),'Guitar demo');
 $('play').onclick = () => { if(!audio.src) return playDemo(); sound(); audio.paused?audio.play():audio.pause(); };
-audio.onplay = () => $('play').textContent='❚❚ Pause'; audio.onpause = () => $('play').textContent='▶ Play';
+audio.onplay = () => $('play').innerHTML='<em class="a">❚❚</em>Pause'; audio.onpause = () => $('play').innerHTML='<em class="a">▶</em>Play';
 $('file').onchange = e => { const f=e.target.files[0]; if(f) play(URL.createObjectURL(f),f.name); e.target.value=''; };
 $('addurl').onclick = () => { const u=$('url').value.trim(); if(!/^https:\/\//.test(u)) return say('Paste a link that starts with https://'); play(u,u.split('/').pop()||u); };
 audio.onerror = () => say('That link does not allow this page to use its sound. Download the song and upload it.');
