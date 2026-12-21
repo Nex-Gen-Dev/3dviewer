@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="track.js"></script>
+<script src="guide.js" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Studio</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
@@ -457,11 +458,10 @@ function guide(){
 const done = () => { $('tour').style.display='none'; try{ localStorage.setItem('toured','1'); }catch{} };
 $('tipnext').onclick = () => { if(++step<STEPS.length) guide(); else done(); };
 $('tipskip').onclick = done;
-$('help').onclick = () => { document.querySelectorAll('main>section.min h2 button').forEach(b=>b.click()); step=0; guide(); };
 
 places(); spots(); arrange(); apply(); say('Put on your earbuds, then pick a song.'); draw();
 let seen=false; try{ seen=localStorage.getItem('toured'); }catch{}
-if(!seen) setTimeout(guide,300);
+
 </script>
 <script type="module">
 // The Easter egg: while the Hood song plays, look into the booth and he is there singing it
