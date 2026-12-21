@@ -86,7 +86,7 @@
 <main>
   <section id="music"><h2>Music</h2><div class="body">
     <label class="file">Upload your own music<input id="files" type="file" accept="audio/*" multiple hidden></label>
-    <button id="demo"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Play a demo tune</button>
+    <button id="demo"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Play the guitar demo</button>
     <div id="list"></div>
     <input id="url" type="text" placeholder="Direct audio link (.mp3)">
     <button id="addurl">Add link</button>
@@ -114,6 +114,7 @@
 <audio id="audio" crossorigin="anonymous"></audio>
 <div id="tour"><div id="hole"></div><div id="arrow"></div><div id="tip"><div id="tiptext"></div><button id="tipnext">Next</button><button id="tipskip">Skip</button></div></div>
 
+<script src="guitar.js"></script>
 <script>
 const $ = id => document.getElementById(id), say = t => $('status').textContent = t, audio = $('audio');
 $('home').onclick = () => location.href = 'index.html#home';
@@ -217,7 +218,7 @@ let asked = 0;
 async function start(i){
   const song = songs[i]; if(!song) return;
   build(); const mine = ++asked;
-  song.src ||= await makeDemo(song.tune);
+  song.src ||= guitarDemo();
   if(mine !== asked) return; // another song was picked meanwhile
   now = i; audio.src = song.src; update();
   [...$('list').children].forEach((b,j)=>b.classList.toggle('on',j===i));
@@ -236,34 +237,8 @@ const mmss = s => Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 audio.ontimeupdate = () => { $('time').textContent = mmss(audio.currentTime); if(audio.duration) $('seek').value = audio.currentTime/audio.duration*1000; paint(); };
 $('seek').oninput = () => { if(audio.duration) audio.currentTime = $('seek').value/1000*audio.duration; };
 
-// Original demo tunes, generated here so nothing needs downloading.
-// beat = seconds per note, root = Hz, drum: hit every n notes (0 = none), chords: play them between the drums
-const TUNES = {
-  'Simcha DJ set':{beat:.23, root:329.63, lead:'square', drum:2, chords:true, bass:true, notes:[0,0,3,5,7,7,7,8,7,5,3,5,7,0,0,0,8,8,7,5,7,7,5,3,5,3,2,3,0,0,7,0,12,12,10,8,7,8,10,7,8,7,5,3,2,3,0,0]},
-  'Heartfelt ballad':{beat:.6, root:261.63, lead:'sine', drum:0, chords:false, bass:true, notes:[0,4,7,7,9,7,5,4,5,9,12,11,9,7,7,7,4,5,7,9,7,4,2,2,4,5,4,2,0,0,0,0]},
-  'Wedding hora':{beat:.26, root:293.66, lead:'sawtooth', drum:2, chords:true, bass:true, notes:[0,1,4,5,7,7,8,7,5,4,5,7,4,4,4,4,7,8,10,8,7,5,4,5,4,1,0,1,0,0,0,0]},
-  'Shabbos niggun':{beat:.5, root:220, lead:'triangle', drum:0, chords:false, bass:true, notes:[0,3,5,7,7,5,3,5,7,10,8,7,5,3,2,0,7,8,10,12,10,8,7,7,5,7,8,5,3,2,0,0]},
-  'Left and right check':{beat:.5, root:440, lead:'triangle', drum:0, chords:false, sides:true, notes:[0,0,0,0,7,7,7,7,0,0,0,0,7,7,7,7]},
-};
-const songsFromTunes = () => Object.entries(TUNES).forEach(([name,tune]) => { songs[addSong(name,null)].tune = tune; });
-async function makeDemo(T){
-  const rate=22050, {beat,notes}=T;
-  const O = new OfflineAudioContext(2,Math.ceil(rate*beat*notes.length),rate);
-  const tone = (hz,t,d,v,type,pan) => { const o=O.createOscillator(),a=O.createGain(),p=O.createStereoPanner(); o.type=type; o.frequency.setValueAtTime(hz,t); a.gain.setValueAtTime(.001,t); a.gain.linearRampToValueAtTime(v,t+.02); a.gain.exponentialRampToValueAtTime(.001,t+d); p.pan.value=pan; o.connect(a).connect(p).connect(O.destination); o.start(t); o.stop(t+d); };
-  notes.forEach((n,i)=>{ const t=i*beat, side = T.sides ? (Math.floor(i/4)%2 ? 1 : -1) : -.5;
-    tone(T.root*2**(n/12),t,beat*1.4,T.lead==='square'||T.lead==='sawtooth'?.09:T.root<100?.6:.24,T.lead,side);
-    if(T.bass && i%4===0) tone(T.root/4*2**((n%12)/12),t,beat*3,.3,'sine',0);
-    if(T.lead==='sawtooth' || T.lead==='square') tone(T.root*2**(n/12)*1.003,t,beat,.02,'sine',.4);
-    if(T.drum && i%T.drum===0){ const k=O.createOscillator(),a=O.createGain(); k.frequency.setValueAtTime(130,t); k.frequency.exponentialRampToValueAtTime(40,t+.18); a.gain.setValueAtTime(.6,t); a.gain.exponentialRampToValueAtTime(.001,t+.25); k.connect(a).connect(O.destination); k.start(t); k.stop(t+.26); }
-    else if(T.chords) [0,4,7].forEach(c=>tone(T.root/2*2**(c/12),t,.15,.07,'sawtooth',.5)); });
-  const b = await O.startRendering(), n=b.length, v=new DataView(new ArrayBuffer(44+n*4));
-  const str=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
-  str(0,'RIFF'); v.setUint32(4,36+n*4,true); str(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,2,true); v.setUint32(24,rate,true); v.setUint32(28,rate*4,true); v.setUint16(32,4,true); v.setUint16(34,16,true); str(36,'data'); v.setUint32(40,n*4,true);
-  const L=b.getChannelData(0), R=b.getChannelData(1);
-  for(let i=0;i<n;i++){ v.setInt16(44+i*4,Math.max(-1,Math.min(1,L[i]))*32767,true); v.setInt16(46+i*4,Math.max(-1,Math.min(1,R[i]))*32767,true); }
-  return URL.createObjectURL(new Blob([v],{type:'audio/wav'}));
-}
-songsFromTunes();
+// One demo: a rock guitar riff (see guitar.js)
+addSong('Guitar demo',null);
 $('demo').onclick = () => start(0);
 
 // ---------- Drawing the room and meters ----------
@@ -456,7 +431,7 @@ for(const sec of document.querySelectorAll('main>section')){
 }
 
 // ---------- Guide ----------
-const STEPS = [['#demo','Start here. Play a demo tune, or upload your own music above it.'],
+const STEPS = [['#demo','Start here. Play the guitar demo, or upload your own music above it.'],
   ['#track','This is head tracking. Tap it, choose Allow, then look straight ahead and tap Recenter.'],
   ['#presets','Choose a place and where you sit. Change anything you like, then save it as your own.'],
   ['#stage','Drag the speakers and subs to move them around you.'],

@@ -47,7 +47,7 @@
   #cam{border-color:#888;border-radius:2px}
   #choose{position:fixed;inset:0;z-index:15;background:#000;display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:center;align-content:center;padding:20px;overflow:auto}
   #choose h1{width:100%;text-align:center;font-weight:400;margin:0}
-  #choose button{width:min(380px,90vw);padding:22px;font-size:16px;cursor:pointer;background:#141414!important}
+  #choose button{width:min(360px,90vw);padding:22px;font-size:16px;cursor:pointer;background:#141414!important}
   #choose button:active{background:#333!important;color:#fff!important}
   #choose svg{width:100%;height:190px;stroke:#eee;fill:none;stroke-width:3}
   #choose b{display:block;font-size:24px;margin:10px 0 4px}
@@ -71,9 +71,10 @@
   <h1>Choose where to go</h1>
   <button id="go3d"><svg viewBox="0 0 320 190" aria-hidden="true"><path d="M20 20H300V170H20zM110 65H210V125H110zM20 20L110 65M300 20L210 65M20 170L110 125M300 170L210 125"/><path d="M140 100l20-10 20 10-20 10zM140 100v22l20 10 20-10v-22M160 110v22"/></svg><b>3D Reality</b>Look around a 3D room with your head</button>
   <button id="gostudio"><svg viewBox="0 0 320 190" aria-hidden="true"><path d="M20 20h60v110H20zM240 20h60v110h-60z"/><circle cx="50" cy="55" r="14"/><circle cx="50" cy="100" r="22"/><circle cx="270" cy="55" r="14"/><circle cx="270" cy="100" r="22"/><path d="M70 140h180l15 40H55zM110 148v24M140 148v24M170 148v24M200 148v24M102 154h16M132 166h16M162 152h16M192 162h16M115 40h90v55h-90zM125 70l12-14 12 22 12-30 12 24 12-10"/></svg><b>Sound Studio</b>Place speakers and subs, then listen with your head</button>
+  <button id="golive"><svg viewBox="0 0 320 190" aria-hidden="true"><path d="M60 120h200v30H60zM30 30h35v100H30zM255 30h35v100h-35zM60 20h200M75 20l30 60M245 20l-30 60"/><circle cx="47" cy="55" r="9"/><circle cx="47" cy="80" r="9"/><circle cx="47" cy="105" r="9"/><circle cx="272" cy="55" r="9"/><circle cx="272" cy="80" r="9"/><circle cx="272" cy="105" r="9"/><circle cx="160" cy="75" r="12"/><path d="M160 87v33M80 170h30M145 170h30M210 170h30"/></svg><b>Live Stage</b>See the speakers in 3D and hear them as you turn</button>
 </div>
 <div id="panel" class="box">
-  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 9</b>
+  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 10</b>
   <div id="status">Loading 3D scene…</div>
   <button id="start">◉ Start head tracking</button><div id="hint">⬆ Tap here so the room follows your head</div><button id="center">Recenter (C)</button><button id="full">Full screen (F)</button><button id="openlib">Objects / Upload</button>
   <label>Turn sensitivity <span id="gv">3.0</span>×<input id="gain" type="range" min="1" max="6" step="0.5" value="3"></label>
@@ -283,6 +284,7 @@ $('min').onclick = () => { const m = $('panel').classList.toggle('mini');
   $('min').textContent = m ? '☰ Menu' : '–'; if(m) $('lib').style.display = 'none'; };
 $('go3d').onclick = () => $('choose').style.display = 'none';
 $('gostudio').onclick = () => location.href = 'studio.html';
+$('golive').onclick = () => location.href = 'stage.html';
 $('tohome').onclick = () => $('choose').style.display = '';
 if(location.hash === '#home') $('splash')?.remove();
 $('openlib').onclick = () => $('lib').style.display = 'block';

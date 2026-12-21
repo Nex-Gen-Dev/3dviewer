@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Stage</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#14100d;color:#f3ece3;font:14px/1.35 Inter,-apple-system,"Segoe UI",Roboto,sans-serif}
+  canvas{display:block;touch-action:none}
+  button,select,input[type=text],.file{font:500 14px/1.2 inherit;font-family:inherit;color:#f3ece3;background:#241d17;border:1px solid #4a3a2c;border-radius:10px;padding:9px 13px;min-height:40px;cursor:pointer}
+  .bar{position:fixed;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:rgba(33,26,21,.93);border:1px solid #3a2e24;border-radius:14px}
+  #top{top:8px} #bottom{bottom:8px}
+  #top b{font-size:19px;font-weight:500;margin-right:auto}
+  #status{color:#c9bba9}
+  #track{background:linear-gradient(180deg,#ffd9a6,#e8a558);color:#2a1a0c;font-weight:600;border-radius:999px}
+  input[type=range]{accent-color:#e8a558;width:110px}
+  input[type=text]{flex:1;min-width:150px;background:#171310}
+  .way{position:fixed;transform:translateY(-50%);background:rgba(232,165,88,.92);color:#2a1a0c;font-weight:600;border-radius:999px;padding:6px 12px;pointer-events:none}
+  #cam{position:fixed;right:14px;bottom:130px;width:132px;transform:scaleX(-1);border:1px solid #b97a35;border-radius:10px;touch-action:none;cursor:move}
+  #cam.off{opacity:0;pointer-events:none;width:2px}
+  #show{position:fixed;right:8px;bottom:8px;display:none;z-index:5}
+  body.clean .bar{display:none} body.clean #show{display:block}
+</style>
+</head>
+<body>
+<div id="top" class="bar">
+  <button id="home">‹ Home</button><b>Live Stage</b><span id="status">Put on your earbuds, pick a place, press Play.</span>
+  <label>Place <select id="venue"></select></label><button id="track">● Start head tracking</button><button id="center">Recenter</button>
+</div>
+<div id="bottom" class="bar">
+  <button id="play">▶ Play</button><button id="demo">Guitar demo</button>
+  <label class="file">Upload your own music<input id="file" type="file" accept="audio/*" hidden></label>
+  <input id="url" type="text" placeholder="Direct audio link (.mp3)"><button id="addurl">Play link</button>
+  <label>Volume <input id="vol" type="range" min="0" max="100" value="70"></label>
+  <label>Head turn <input id="gain" type="range" min="1" max="5" step="0.5" value="2.5"></label>
+  <button id="hide">Hide menus</button>
+</div>
+<button id="show">Show menus</button>
+<video id="cam" class="off" playsinline muted autoplay></video>
+<audio id="audio" crossorigin="anonymous" loop></audio>
+<script src="guitar.js"></script>
+<script type="module">
+const $ = id => document.getElementById(id), say = t => $('status').textContent = t, audio = $('audio');
+$('home').onclick = () => location.href = 'index.html#home';
+let THREE;
+try{ THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'); }
+catch{ say('Could not load the 3D library. Check your internet and reload.'); throw new Error('three'); }
+
+// Speakers: [name, x, height, z, kind]. You sit at 0,0 facing -z. Distances are in metres.
+const VENUES = {
+  'Recording studio':{size:[7,3.2,8], echo:.4, wet:.05, wall:0x3a2a1e, floor:0x2a1d14, props:'desk',
+    spk:[['Left monitor',-1.2,1.35,-2,'box'],['Right monitor',1.2,1.35,-2,'box'],['Sub',0,.3,-2.3,'sub']]},
+  'Dance hall':{size:[16,5,18], echo:1.8, wet:.25, wall:0x2b1c2a, floor:0x161210, props:'dance',
+    spk:[['Left front',-5,2.4,-6,'box'],['Right front',5,2.4,-6,'box'],['Left back',-6,2.4,5,'box'],['Right back',6,2.4,5,'box'],['Left sub',-3,.5,-6.5,'sub'],['Right sub',3,.5,-6.5,'sub']]},
+  'Concert hall':{size:[26,11,34], echo:3.2, wet:.4, wall:0x3b2418, floor:0x24160f, props:'concert',
+    spk:[['Left array',-7,5,-12,'array'],['Right array',7,5,-12,'array'],['Left sub',-3,.6,-11,'sub'],['Right sub',3,.6,-11,'sub']]},
+  'Open air':{size:[60,30,70], echo:1, wet:.05, wall:0x0b1020, floor:0x151c12, props:'field', open:true,
+    spk:[['Left array',-9,6,-15,'array'],['Right array',9,6,-15,'array'],['Left sub',-5,.8,-14,'sub'],['Right sub',5,.8,-14,'sub']]},
+  'Everything':{size:[22,9,26], echo:2, wet:.2, wall:0x2a211a, floor:0x1b140f, props:'concert',
+    spk:[['Left array',-7,4.5,-9,'array'],['Right array',7,4.5,-9,'array'],['Left monitor',-1.4,1.1,-2.4,'box'],['Right monitor',1.4,1.1,-2.4,'box'],
+         ['Left side',-6,2,0,'box'],['Right side',6,2,0,'box'],['Left back',-4,3,7,'box'],['Right back',4,3,7,'box'],['Left sub',-3,.6,-8,'sub'],['Right sub',3,.6,-8,'sub']]},
+};
+for(const k in VENUES) $('venue').add(new Option(k));
+$('venue').value = 'Concert hall';
+
+// ---------- 3D ----------
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70,1,.05,300);
+camera.rotation.order = 'YXZ';
+const mat = (color,rough=.6) => new THREE.MeshStandardMaterial({color,roughness:rough});
+const box = (g,w,h,d,color,x,y,z) => { const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color)); m.position.set(x,y,z); g.add(m); return m; };
+function cone(g,r,y,z){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(r,r*.13,8,28),mat(0x8a7a6a,.3)); ring.position.set(0,y,z);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(r*.8,20,10,0,Math.PI*2,0,Math.PI/2),mat(0x3a302a,.4)); dome.rotation.x=Math.PI/2; dome.position.set(0,y,z); dome.scale.y=.35;
+  g.add(ring,dome); return dome;
+}
+function cabinet(kind){
+  const g=new THREE.Group(), cones=[];
+  const [w,h,d] = kind==='array'?[.9,3.2,.7]:kind==='sub'?[1.1,1,.9]:[.55,.85,.45];
+  box(g,w,h,d,0x5a321f,0,0,0); box(g,w*.9,h*.95,.02,0x15110f,0,0,d/2+.01);
+  if(kind==='array') for(let i=0;i<7;i++) cones.push(cone(g,.17,-1.35+i*.45,d/2+.04));
+  else if(kind==='sub') cones.push(cone(g,.38,0,d/2+.04));
+  else { cones.push(cone(g,w*.33,-h*.16,d/2+.04)); cones.push(cone(g,w*.13,h*.27,d/2+.04)); }
+  return {g,cones,h};
+}
+function tag(text){
+  const c=document.createElement('canvas'); c.width=512; c.height=96; const x=c.getContext('2d');
+  x.fillStyle='rgba(20,14,10,.85)'; x.fillRect(0,0,512,96); x.fillStyle='#ffd9a6'; x.font='600 54px system-ui'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(text,256,50);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,sizeAttenuation:false})); s.scale.set(.16,.03,1); return s;
+}
+let venue, world, things=[], ball;
+function props(V){
+  const [W,H,D]=V.size;
+  if(V.props==='desk'){
+    box(world,2.6,.08,.9,0x4a2d1c,0,.75,-1.2); for(const x of [-1.2,1.2]) box(world,.08,.75,.8,0x2a1a10,x,.37,-1.2);
+    for(let i=0;i<12;i++){ box(world,.03,.01,.4,0x111111,-.9+i*.165,.8,-1.15); box(world,.07,.04,.05,0xe8a558,-.9+i*.165,.82,-1.25+((i*7)%5)*.05); }
+    for(let i=0;i<30;i++) box(world,.35,.35,.06,(i%2)?0x1d1612:0x2c2019,-2.6+(i%10)*.57,1+Math.floor(i/10)*.55,-D/2+.1);
+  }
+  if(V.props==='dance'){
+    for(let i=-4;i<4;i++) for(let j=-5;j<3;j++) box(world,1,.02,1,(i+j)%2?0xd8cbb8:0x2a2420,i+.5,.011,j+.5);
+    ball=new THREE.Mesh(new THREE.IcosahedronGeometry(.6,2),new THREE.MeshStandardMaterial({color:0xffffff,metalness:.9,roughness:.15,flatShading:true})); ball.position.set(0,H-1,-2); world.add(ball);
+    box(world,5,.6,2,0x3a2418,0,.3,-7.5); box(world,2,.5,.8,0x15110f,0,.9,-7.4);
+  }
+  if(V.props==='concert'||V.props==='field'){
+    const z=V.props==='field'?-18:-D/2+4.5;
+    box(world,16,1,6,0x6a4127,0,.5,z);
+    for(const x of [-3,0,3]){ box(world,.5,1.3,.4,0x120e0c,x,1.65,z); const head=new THREE.Mesh(new THREE.SphereGeometry(.25,16,12),mat(0x2a211a)); head.position.set(x,2.55,z); world.add(head); }
+    box(world,17,.3,.3,0x8a8078,0,V.props==='field'?9:Math.min(H-.5,8),z-2); for(const x of [-8.5,8.5]) box(world,.3,9,.3,0x8a8078,x,4.5,z-2);
+    for(let r=0;r<6;r++) for(let c=-6;c<=6;c++){
+      const x=c*.9, zz=-4+r*1.4+(r>2?1:0); if(Math.abs(x)<.5 && Math.abs(zz)<1) continue;
+      if(V.props==='concert'){ box(world,.6,.1,.5,0x7a2222,x,.45,zz); box(world,.6,.35,.1,0x7a2222,x,.65,zz+.28); }
+      else if(zz<-.5){ box(world,.4,.8,.25,0x0d0b0a,x+(r%2)*.4,.4,zz-2); const p=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),mat(0x1a1512)); p.position.set(x+(r%2)*.4,.98,zz-2); world.add(p); }
+    }
+  }
+}
+function buildScene(){
+  venue = VENUES[$('venue').value];
+  if(world){ world.traverse(o=>{ o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); scene.remove(world); }
+  world = new THREE.Group(); scene.add(world); ball=null;
+  const [W,H,D]=venue.size;
+  scene.background = new THREE.Color(venue.open?0x070b18:0x0e0a08);
+  world.add(new THREE.HemisphereLight(0xfff0dd,0x2a1c12,1.6));
+  const sun=new THREE.DirectionalLight(0xffe0bb,1.4); sun.position.set(3,8,4); world.add(sun);
+  box(world,W,.1,D,venue.floor,0,-.06,0);
+  const grid=new THREE.GridHelper(Math.max(W,D),Math.round(Math.max(W,D)),0x5a4128,0x34261a); grid.position.y=.002; if(venue.props!=='dance') world.add(grid);
+  if(venue.open){
+    const pts=[]; for(let i=0;i<600;i++){ const a=i*2.4, y=8+(i*37%60); pts.push(Math.cos(a)*90,y,Math.sin(a)*90); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3)); world.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:.45})));
+  } else {
+    for(const [w,h,d,x,y,z] of [[W,H,.2,0,H/2,-D/2],[W,H,.2,0,H/2,D/2],[.2,H,D,-W/2,H/2,0],[.2,H,D,W/2,H/2,0]]) box(world,w,h,d,venue.wall,x,y,z);
+    for(let z=-D/2+2;z<D/2;z+=4) for(const x of [-W/2+.2,W/2-.2]){ const lamp=box(world,.1,.6,.35,0x000000,x,H*.55,z); lamp.material.emissive.set(0xe8a558); }
+    box(world,W,.1,D,0x17110d,0,H,0);
+  }
+  props(venue);
+  things = venue.spk.map(([name,x,y,z,kind])=>{
+    const c=cabinet(kind); c.g.position.set(x,y,z); c.g.rotation.y=Math.atan2(-x,-z); world.add(c.g);
+    const label=tag(name); label.position.set(x,y+c.h/2+.3,z); world.add(label);
+    const rings=[0,1,2].map(i=>{ const r=new THREE.Mesh(new THREE.RingGeometry(.48,.52,48),new THREE.MeshBasicMaterial({color:0xf6c07c,transparent:true,side:THREE.DoubleSide,depthWrite:false})); r.position.set(x,y,z); r.lookAt(0,1.2,0); r.userData.phase=i/3; world.add(r); return r; });
+    const way=document.createElement('div'); way.className='way'; way.hidden=true; document.body.appendChild(way);
+    return {name,pos:new THREE.Vector3(x,y,z),kind,side:name.startsWith('Right')?1:name.startsWith('Left')?0:-1,cones:c.cones,rings,way};
+  });
+}
+
+// ---------- Sound ----------
+let ctx, N;
+function sound(){
+  if(ctx){ ctx.resume(); return; }
+  ctx = new (window.AudioContext||window.webkitAudioContext)();
+  const input=ctx.createGain(); input.channelCount=2; input.channelCountMode='explicit';
+  ctx.createMediaElementSource(audio).connect(input);
+  const split=ctx.createChannelSplitter(2); input.connect(split);
+  const vol=ctx.createGain(), wet=ctx.createGain(), bus=ctx.createGain(), conv=ctx.createConvolver(), limit=ctx.createDynamicsCompressor(), meter=ctx.createAnalyser();
+  limit.threshold.value=-6; limit.ratio.value=12;
+  bus.connect(vol); bus.connect(conv).connect(wet).connect(vol); vol.connect(limit).connect(ctx.destination); limit.connect(meter);
+  N={split,bus,vol,wet,conv,meter,parts:[]}; wire();
+}
+function wire(){
+  if(!N) return;
+  N.parts.forEach(p=>p.forEach(n=>n.disconnect())); N.split.disconnect();
+  const V=venue, mains=things.filter(t=>t.kind!=='sub').length;
+  N.parts = things.map(t=>{
+    const trim=ctx.createGain(), pan=ctx.createPanner(), filter=ctx.createBiquadFilter(), used=[filter,trim,pan];
+    filter.type=t.kind==='sub'?'lowpass':'highpass'; filter.frequency.value=t.kind==='sub'?100:70;
+    pan.panningModel='HRTF'; pan.distanceModel='inverse'; pan.refDistance=2; pan.rolloffFactor=t.kind==='array'?.3:.6;
+    if(pan.positionX){ pan.positionX.value=t.pos.x; pan.positionY.value=t.pos.y; pan.positionZ.value=t.pos.z; } else pan.setPosition(t.pos.x,t.pos.y,t.pos.z);
+    trim.gain.value = (t.kind==='sub'?.8:1.6)/Math.sqrt(mains/2);
+    if(t.side<0){ N.split.connect(filter,0); N.split.connect(filter,1); } else N.split.connect(filter,t.side);
+    filter.connect(trim).connect(pan).connect(N.bus);
+    return used;
+  });
+  const len=Math.round(ctx.sampleRate*V.echo), ir=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
+  N.conv.buffer=ir; N.wet.gain.value=V.wet*.6; N.vol.gain.value=$('vol').value/70;
+}
+$('vol').oninput = () => { if(N) N.vol.gain.value=$('vol').value/70; };
+
+let demo;
+function play(src,name){
+  sound(); audio.src=src; audio.play().then(()=>say('Playing: '+name)).catch(()=>say('That song could not be played.'));
+}
+const playDemo = () => play(demo ||= guitarDemo(),'Guitar demo');
+$('demo').onclick = playDemo;
+$('play').onclick = () => { if(!audio.src) return playDemo(); sound(); audio.paused?audio.play():audio.pause(); };
+audio.onplay = () => $('play').textContent='❚❚ Pause'; audio.onpause = () => $('play').textContent='▶ Play';
+$('file').onchange = e => { const f=e.target.files[0]; if(f) play(URL.createObjectURL(f),f.name); e.target.value=''; };
+$('addurl').onclick = () => { const u=$('url').value.trim(); if(!/^https:\/\//.test(u)) return say('Paste a link that starts with https://'); play(u,u.split('/').pop()||u); };
+audio.onerror = () => say('That link does not allow this page to use its sound. Download the song and upload it.');
+$('venue').onchange = () => { things.forEach(t=>t.way.remove()); buildScene(); wire(); };
+$('hide').onclick = () => document.body.classList.add('clean'); $('show').onclick = () => document.body.classList.remove('clean');
+
+// ---------- Looking around ----------
+const head={yaw:0,pitch:0,x:0,z:0}, now={...head};
+let drag=null;
+const el=renderer.domElement;
+el.onpointerdown = e => { drag={x:e.clientX,y:e.clientY,yaw:head.yaw,pitch:head.pitch}; el.setPointerCapture(e.pointerId); };
+el.onpointermove = e => { if(!drag||live) return; const g=+$('gain').value; head.yaw=drag.yaw-(e.clientX-drag.x)/innerWidth*4/g; head.pitch=drag.pitch+(e.clientY-drag.y)/innerHeight*2/g; };
+el.onpointerup = el.onpointercancel = () => drag=null;
+
+let landmarker, live=false, zero=null, raw=null, last=-1, seenAt=0;
+const within=(p,sec,what)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error(what+' took too long. Check your internet and try again.')),sec*1000))]);
+const v=$('cam');
+$('center').onclick = () => { zero=raw&&{...raw}; head.yaw=head.pitch=head.x=head.z=0; };
+$('track').onclick = async () => {
+  if(v.srcObject) return;
+  sound(); $('track').disabled=true; let stream;
+  try{
+    say('Asking for the camera…');
+    stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});
+    v.srcObject=stream; v.classList.remove('off'); say('Camera allowed. Starting the picture…');
+    await within(v.play(),10,'The camera picture');
+    say('Loading the head tracker… this can take a moment.');
+    const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    landmarker ||= await within((async()=>{
+      const {FaceLandmarker,FilesetResolver}=await import(base+'/vision_bundle.mjs');
+      return FaceLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(base+'/wasm'),{
+        baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},
+        runningMode:'VIDEO',numFaces:1,outputFacialTransformationMatrixes:true});
+    })(),60,'Loading the head tracker');
+    live=true; seenAt=performance.now(); say('Head tracking is on. Look around.');
+    stream.getVideoTracks()[0].onended=()=>{ live=false; v.srcObject=null; v.classList.add('off'); $('track').disabled=false; say('The camera was turned off. Tap Start head tracking again.'); };
+  }catch(err){
+    say('Camera could not start: '+(err.name==='NotAllowedError'?'permission was blocked.':err.message));
+    stream?.getTracks().forEach(t=>t.stop()); v.srcObject=null; v.classList.add('off'); $('track').disabled=false;
+  }
+};
+function follow(t){
+  if(v.paused && !document.hidden) v.play().catch(()=>{});
+  if(v.currentTime===last){ return; } last=v.currentTime;
+  const r=landmarker.detectForVideo(v,t);
+  if(!r.faceLandmarks.length){ if(t-seenAt>3000) say('Can’t see your face. Look at the camera, with light on your face.'); return; }
+  if(t-seenAt>3000) say('Head tracking is on.'); seenAt=t;
+  const p=r.faceLandmarks[0], m=r.facialTransformationMatrixes[0].data;
+  const yaw=Math.atan2(-m[8],m[10]), pitch=Math.atan2(m[9],m[10]), vw=v.videoWidth, f=vw/2/Math.tan(Math.PI/6);
+  const a=p[468], b=p[473], dist=f*6.3/(Math.hypot((a.x-b.x)*vw,(a.y-b.y)*v.videoHeight)/Math.max(.5,Math.cos(yaw)));
+  raw={yaw,pitch,dist,x:(.5-(a.x+b.x)/2)*vw/f*dist}; zero ||= {...raw};
+  head.yaw=yaw-zero.yaw; head.pitch=pitch-zero.pitch; head.x=(raw.x-zero.x)*.03; head.z=(dist-zero.dist)*.03;
+}
+// camera picture: drag to move, double-tap to resize
+{ const sizes=[132,220,96]; let grab=null, lastTap=0, size=0;
+  const keepIn=(x,y)=>{ v.style.left=Math.max(0,Math.min(innerWidth-v.offsetWidth,x))+'px'; v.style.top=Math.max(0,Math.min(innerHeight-v.offsetHeight,y))+'px'; v.style.right=v.style.bottom='auto'; };
+  v.onpointerdown=e=>{ e.preventDefault(); const r=v.getBoundingClientRect(); grab={x:e.clientX-r.left,y:e.clientY-r.top}; v.setPointerCapture(e.pointerId);
+    if(e.timeStamp-lastTap<350){ size=(size+1)%3; v.style.width=sizes[size]+'px'; keepIn(r.left,r.top); } lastTap=e.timeStamp; };
+  v.onpointermove=e=>{ if(grab) keepIn(e.clientX-grab.x,e.clientY-grab.y); };
+  v.onpointerup=v.onpointercancel=()=>grab=null;
+}
+
+const resize=()=>{ renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); };
+addEventListener('resize',resize); resize(); buildScene();
+const samples=new Uint8Array(1024), view=new THREE.Vector3();
+let prev=0, tracked=0;
+renderer.setAnimationLoop(t=>{
+  const dt=Math.min(.1,(t-prev)/1000); prev=t;
+  if(live && t-tracked>60){ tracked=t; try{ follow(performance.now()); }catch(err){ console.error(err); live=false; say('Head tracking stopped. Reload the page to try again.'); } }
+  const k=1-Math.exp(-dt*10); for(const key in now) now[key]+=(head[key]-now[key])*k;
+  // what you see and what you hear use the same head direction
+  const g=+$('gain').value, yaw=Math.max(-Math.PI,Math.min(Math.PI,now.yaw*g)), pitch=Math.max(-1.3,Math.min(1.3,now.pitch*g));
+  camera.position.set(now.x,1.2,now.z); camera.rotation.set(pitch,-yaw,0); camera.updateMatrixWorld();
+  if(N){
+    const l=ctx.listener, c=Math.cos(pitch), fx=Math.sin(yaw)*c, fy=Math.sin(pitch), fz=-Math.cos(yaw)*c;
+    if(l.forwardX){ l.forwardX.value=fx; l.forwardY.value=fy; l.forwardZ.value=fz; l.upX.value=0; l.upY.value=1; l.upZ.value=0; l.positionX.value=now.x; l.positionY.value=1.2; l.positionZ.value=now.z; }
+    else { l.setOrientation(fx,fy,fz,0,1,0); l.setPosition(now.x,1.2,now.z); }
+  }
+  let level=0;
+  if(N && !audio.paused){ N.meter.getByteTimeDomainData(samples); let s=0; for(const x of samples) s+=((x-128)/128)**2; level=Math.min(1,Math.sqrt(s/samples.length)*3); }
+  things.forEach(th=>{
+    th.cones.forEach(c=>c.scale.y=.35+level*1.2);
+    th.rings.forEach(r=>{ const p=(t/900+r.userData.phase)%1; r.scale.setScalar((th.kind==='array'?2:th.kind==='sub'?1:.65)*(1+p*1.6)); r.material.opacity=level*(1-p)*.7; });
+    // an arrow at the edge of the screen for speakers you can't see
+    view.copy(th.pos).applyMatrix4(camera.matrixWorldInverse);
+    const half=Math.tan(35*Math.PI/180)*camera.aspect, off=view.z>0 || Math.abs(view.x/-view.z)>half;
+    th.way.hidden=!off || th.kind==='sub' || document.body.classList.contains('clean');
+    if(!th.way.hidden){ const right=view.x>0; th.way.textContent=right?th.name+' ▶':'◀ '+th.name;
+      th.way.style.left=right?'auto':'8px'; th.way.style.right=right?'8px':'auto';
+      const same=things.filter(o=>!o.way.hidden && (o.way.style.right==='8px')===right).indexOf(th);
+      th.way.style.top=(innerHeight*.36+Math.max(0,same)*42)+'px'; }
+  });
+  if(ball) ball.rotation.y+=dt*.6;
+  renderer.render(scene,camera);
+});
+</script>
+</body>
+</html>
