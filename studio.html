@@ -334,11 +334,12 @@ stage.onpointermove = e => { if(held){ Object.assign(held,metres(e)); update(); 
 stage.onpointerup = stage.onpointercancel = () => held=null;
 
 // ---------- Head tracking ----------
-let landmarker, zero=null, raw=null, last=-1;
+let landmarker, zero=null, raw=null, last=-1, looping=0;
 $('center').onclick = () => { zero = raw && {...raw}; head.yaw = head.pitch = head.x = head.z = 0; $('turn').value=0; listener(); };
 // Never wait forever: every step has a time limit and says what went wrong
 const within = (p,sec,what) => Promise.race([p, new Promise((_,no)=>setTimeout(()=>no(new Error(what+' took too long. Check your internet and try again.')),sec*1000))]);
 $('track').onclick = async () => {
+  if($('cam').srcObject) return;
   build(); const v=$('cam'); $('track').disabled=true; let stream;
   try{
     say('Asking for the camera…');
@@ -354,18 +355,34 @@ $('track').onclick = async () => {
         baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},
         runningMode:'VIDEO',numFaces:1,outputFacialTransformationMatrixes:true});
     })(),60,'Loading the head tracker');
-    $('track').classList.add('live'); say('Head tracking is on.');
+    $('track').classList.add('live'); $('track').disabled=false; say('Head tracking is on.');
     // wait for each look to finish before the next, so the screen stays responsive
-    const loop = () => { try{ follow(); }catch(err){ console.error(err); say('Head tracking stopped. Reload the page to try again.'); return; } setTimeout(loop,60); };
+    if(!looping) { looping=true; } const run = ++looping; const loop = () => { if(run!==looping) return; try{ follow(); }catch(err){ console.error(err); say('Head tracking stopped. Reload the page to try again.'); return; } setTimeout(loop,60); };
     loop();
+    watch(stream);
   }catch(err){
     say('Camera could not start: '+(err.name==='NotAllowedError'?'permission was blocked.':err.message));
     stream?.getTracks().forEach(t=>t.stop()); v.srcObject=null; v.classList.add('off'); $('track').disabled=false;
   }
 };
+// Tablets pause or close the camera when you switch apps: restart it, or say so
+let seenAt = 0, lost = false;
+function watch(stream){
+  const v=$('cam'), wake = () => { if(!document.hidden && v.srcObject) v.play().catch(()=>{}); };
+  document.addEventListener('visibilitychange',wake); v.addEventListener('pause',()=>setTimeout(wake,300)); document.addEventListener('pointerdown',()=>{ if(v.paused) wake(); });
+  stream.getVideoTracks()[0].addEventListener('ended',()=>{
+    v.srcObject=null; v.classList.add('off'); $('track').classList.remove('live'); $('track').disabled=false;
+    say('The camera was turned off. Tap Start head tracking again.');
+  });
+  seenAt = performance.now();
+  setInterval(()=>{ if(!v.srcObject || document.hidden) return;
+    if(performance.now()-seenAt > 3000){ lost=true; wake(); say('Can’t see your face. Look at the camera, with light on your face.'); }
+  },1500);
+}
 function follow(){
   const v=$('cam'); if(v.currentTime===last) return; last=v.currentTime;
   const r=landmarker.detectForVideo(v,performance.now()); if(!r.faceLandmarks.length) return;
+  seenAt=performance.now(); if(lost){ lost=false; say('Head tracking is on.'); }
   const p=r.faceLandmarks[0], m=r.facialTransformationMatrixes[0].data;
   const yaw=Math.atan2(-m[8],m[10]), pitch=Math.atan2(m[9],m[10]), vw=v.videoWidth, f=vw/2/Math.tan(Math.PI/6);
   const a=p[468], b=p[473], dist=f*6.3/(Math.hypot((a.x-b.x)*vw,(a.y-b.y)*v.videoHeight)/Math.max(.5,Math.cos(yaw)));

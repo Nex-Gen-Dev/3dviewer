@@ -73,7 +73,7 @@
   <button id="gostudio"><svg viewBox="0 0 320 190" aria-hidden="true"><path d="M20 20h60v110H20zM240 20h60v110h-60z"/><circle cx="50" cy="55" r="14"/><circle cx="50" cy="100" r="22"/><circle cx="270" cy="55" r="14"/><circle cx="270" cy="100" r="22"/><path d="M70 140h180l15 40H55zM110 148v24M140 148v24M170 148v24M200 148v24M102 154h16M132 166h16M162 152h16M192 162h16M115 40h90v55h-90zM125 70l12-14 12 22 12-30 12 24 12-10"/></svg><b>Sound Studio</b>Place speakers and subs, then listen with your head</button>
 </div>
 <div id="panel" class="box">
-  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 7</b>
+  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 8</b>
   <div id="status">Loading 3D scene…</div>
   <button id="start">◉ Start head tracking</button><div id="hint">⬆ Tap here so the room follows your head</div><button id="center">Recenter (C)</button><button id="full">Full screen (F)</button><button id="openlib">Objects / Upload</button>
   <label>Turn sensitivity <span id="gv">3.0</span>×<input id="gain" type="range" min="1" max="6" step="0.5" value="3"></label>
@@ -386,6 +386,14 @@ $('start').onclick = async () => {
 };
 
 let lastFrame = -1;
+// Tablets pause or close the camera when you switch apps: restart it, or say so
+const wake = () => { if(!document.hidden && video.srcObject && video.paused) video.play().catch(()=>{}); };
+document.addEventListener('visibilitychange',wake); addEventListener('pointerdown',wake);
+video.addEventListener('pause',()=>setTimeout(wake,300));
+setInterval(()=>{ const cam = video.srcObject?.getVideoTracks()[0];
+  if(cam && cam.readyState==='ended'){ video.srcObject=null; video.style.display='none'; tracking=false; $('start').disabled=false; say('The camera was turned off. Tap Start head tracking again.'); }
+  else wake();
+},1500);
 function track(t){
   if(!tracking || video.currentTime === lastFrame) return;
   lastFrame = video.currentTime;
