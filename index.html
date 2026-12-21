@@ -77,7 +77,7 @@
   <small style="grid-column:1/-1;text-align:center;color:var(--text-3)">Visits and errors are counted anonymously. Camera pictures never leave your device.</small>
 </div>
 <div id="panel" class="box float">
-  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 20</b>
+  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 21</b>
   <div id="status">Loading 3D scene…</div>
   <button id="start" class="primary">● Start head tracking</button><div id="hint">↑ Tap here so the room follows your head</div><button id="center">Recenter (C)</button><button id="full">Full screen (F)</button><button id="openlib">Objects / Upload</button>
   <label>Turn sensitivity <span id="gv">3.0</span>×<input id="gain" type="range" min="1" max="6" step="0.5" value="3"></label>
@@ -301,7 +301,7 @@ $('openlib').onclick = () => $('lib').style.display = 'block';
 $('closelib').onclick = () => $('lib').style.display = 'none';
 $('clear').onclick = () => { select(null); items.clear(); };
 $('demo').onclick = () => { demo.visible = !demo.visible; $('demo').textContent = (demo.visible?'Hide':'Show')+' demo shapes'; };
-$('toggle').onclick = () => { for(const id of ['panel','dir','cam','lib','edit']) $(id).style.visibility = $(id).style.visibility ? '' : 'hidden'; };
+$('toggle').onclick = () => { for(const id of ['panel','dir','cam','lib','edit']) $(id).style.visibility = $(id).style.visibility ? '' : 'hidden'; const hidden=!!$('panel').style.visibility; try{ if(hidden&&!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=>{}); else if(!hidden&&document.fullscreenElement) document.exitFullscreen?.(); }catch{} };
 
 // ---------- Loading models (uploads and online) ----------
 const msg = t => $('libmsg').textContent = t;

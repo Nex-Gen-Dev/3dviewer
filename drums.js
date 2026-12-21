@@ -315,5 +315,6 @@ const backing = src => { music.src=src; music.volume=.6; music.play().then(()=>$
 $('song').onclick = () => backing('hood.m4a');
 $('file').onchange = e => { const f=e.target.files[0]; if(f) backing(URL.createObjectURL(f)); e.target.value=''; };
 $('stop').onclick = () => { music.pause(); $('stop').hidden=true; };
-$('hide').onclick = () => document.body.classList.add('clean'); $('show').onclick = () => document.body.classList.remove('clean');
+const goFull=on=>{ try{ if(on&&!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=>{}); else if(!on&&document.fullscreenElement) document.exitFullscreen?.(); }catch{} };
+$('hide').onclick = () => { document.body.classList.add('clean'); goFull(true); }; $('show').onclick = () => { document.body.classList.remove('clean'); goFull(false); };
 requestAnimationFrame(draw);

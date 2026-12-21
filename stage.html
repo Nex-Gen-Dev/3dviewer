@@ -286,7 +286,8 @@ $('file').onchange = e => { const f=e.target.files[0]; if(f) play(URL.createObje
 $('addurl').onclick = () => { const u=$('url').value.trim(); if(!/^https:\/\//.test(u)) return say('Paste a link that starts with https://'); play(u,u.split('/').pop()||u); };
 audio.onerror = () => say('That link does not allow this page to use its sound. Download the song and upload it.');
 $('venue').onchange = () => { stepped.set(0,0,0); loadRoom(); layout(); };
-$('hide').onclick = () => document.body.classList.add('clean'); $('show').onclick = () => document.body.classList.remove('clean');
+const goFull=on=>{ try{ if(on&&!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=>{}); else if(!on&&document.fullscreenElement) document.exitFullscreen?.(); }catch{} };
+$('hide').onclick = () => { document.body.classList.add('clean'); goFull(true); }; $('show').onclick = () => { document.body.classList.remove('clean'); goFull(false); };
 
 // ---------- Playing the keyboard ----------
 let octave=4, board=null;
