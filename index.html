@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="track.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D Studio</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
@@ -71,9 +72,10 @@
   <button id="gostudio"><svg viewBox="0 0 320 190" aria-hidden="true"><path d="M20 20h60v110H20zM240 20h60v110h-60z"/><circle cx="50" cy="55" r="14"/><circle cx="50" cy="100" r="22"/><circle cx="270" cy="55" r="14"/><circle cx="270" cy="100" r="22"/><path d="M70 140h180l15 40H55zM110 148v24M140 148v24M170 148v24M200 148v24M102 154h16M132 166h16M162 152h16M192 162h16M115 40h90v55h-90zM125 70l12-14 12 22 12-30 12 24 12-10"/></svg><b>Sound Studio</b>Place speakers and subs, then listen with your head</button>
   <button id="golive"><svg viewBox="0 0 320 190" aria-hidden="true"><path d="M60 120h200v30H60zM30 30h35v100H30zM255 30h35v100h-35zM60 20h200M75 20l30 60M245 20l-30 60"/><circle cx="47" cy="55" r="9"/><circle cx="47" cy="80" r="9"/><circle cx="47" cy="105" r="9"/><circle cx="272" cy="55" r="9"/><circle cx="272" cy="80" r="9"/><circle cx="272" cy="105" r="9"/><circle cx="160" cy="75" r="12"/><path d="M160 87v33M80 170h30M145 170h30M210 170h30"/></svg><b>Live Stage</b>See the speakers in 3D and hear them as you turn</button>
   <button id="godrums"><svg viewBox="0 0 320 190" aria-hidden="true"><ellipse cx="160" cy="128" rx="46" ry="46"/><ellipse cx="160" cy="128" rx="34" ry="34"/><path d="M132 164l-14 18M188 164l14 18"/><ellipse cx="122" cy="68" rx="30" ry="10"/><path d="M92 68v22c6 12 54 12 60 0V68"/><ellipse cx="198" cy="68" rx="30" ry="10"/><path d="M168 68v22c6 12 54 12 60 0V68"/><ellipse cx="62" cy="112" rx="34" ry="11"/><path d="M28 112v18c8 14 60 14 68 0v-18M62 141v41M262 120v62"/><ellipse cx="262" cy="112" rx="34" ry="11"/><path d="M228 112v18c8 14 60 14 68 0v-18"/><ellipse cx="42" cy="40" rx="36" ry="7"/><path d="M42 47v54"/><ellipse cx="278" cy="40" rx="36" ry="7"/><path d="M278 47v54M112 12l42 40M208 12l-42 40"/></svg><b>Air Drums</b>Drum in the air with two pencils and your feet</button>
+  <small style="grid-column:1/-1;text-align:center;color:var(--text-3)">Visits and errors are counted anonymously. Camera pictures never leave your device.</small>
 </div>
 <div id="panel" class="box float">
-  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 16</b>
+  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 17</b>
   <div id="status">Loading 3D scene…</div>
   <button id="start" class="primary">● Start head tracking</button><div id="hint">↑ Tap here so the room follows your head</div><button id="center">Recenter (C)</button><button id="full">Full screen (F)</button><button id="openlib">Objects / Upload</button>
   <label>Turn sensitivity <span id="gv">3.0</span>×<input id="gain" type="range" min="1" max="6" step="0.5" value="3"></label>

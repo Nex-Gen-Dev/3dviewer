@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src https://br-small-haze-bgb3phgf-stats.compute.c-9.eu-central-1.aws.neon.tech; base-uri 'none'; form-action 'none'">
+<title>3D Studio · Owner portal</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  html,body{overflow:auto;height:auto;min-height:100%}
+  main{max-width:1180px;margin:0 auto;padding:18px}
+  h1{font-size:24px;margin:0 auto 0 0;font-weight:600} h2{font-size:17px;margin:0 0 12px;font-weight:600}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+  .grid{display:grid;gap:14px;margin-bottom:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+  .wide{grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
+  section,.tile{background:var(--panel);border:1px solid var(--border-soft);border-radius:14px;padding:16px;min-width:0}
+  section{margin-bottom:14px} .grid>section{margin:0}
+  .tile b{display:block;font-size:26px;font-weight:600;color:var(--amber-hi)} .tile span,small,.dim{color:var(--text-3)} .tile span{color:var(--text-2)}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;background:var(--text-3)}
+  .good .dot{background:#4cc38a} .warn .dot{background:#f2b84b} .bad .dot{background:#ef6461} .bad{border-color:#ef6461}
+  .scroll{overflow:auto;max-height:420px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--border-soft);vertical-align:top} th{color:var(--text-2);font-weight:600;position:sticky;top:0;background:var(--panel)}
+  .chart{display:flex;align-items:flex-end;gap:3px;height:150px;overflow-x:auto} .chart div{flex:1;min-width:10px;max-width:46px;background:var(--amber);border-radius:4px 4px 0 0}
+  .row{margin-bottom:11px} .row i{display:block;height:8px;border-radius:4px;background:var(--amber);min-width:3px;margin-top:4px}
+  .on{border-color:var(--amber)!important;box-shadow:0 0 14px var(--amber-glow)}
+  #login{max-width:360px;margin:14vh auto;text-align:center} #login input{width:100%;margin:12px 0;min-height:46px;border-radius:10px;border:1px solid var(--border);background:var(--panel-3);color:var(--text);padding:10px 13px;font-size:16px}
+  #msg{min-height:20px;color:#ef9a98} [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <form id="login">
+    <section><h1>Owner portal</h1><input id="password" type="password" autocomplete="current-password" placeholder="Admin password" required><button class="primary">Sign in</button><p id="msg"></p></section>
+  </form>
+  <div id="portal" hidden>
+    <div class="bar"><h1>3D Studio · Visitors</h1>
+      <button data-period="hour">Hours</button><button data-period="day">Days</button><button data-period="month">Months</button><button data-period="year">Years</button>
+      <button id="refresh">Refresh</button><button id="logout">Sign out</button></div>
+    <p class="dim" id="range"></p>
+    <div class="grid" id="tiles"></div>
+    <section><h2>Is everything working? <small>last 24 hours</small></h2><div class="grid" id="health" style="margin:0"></div></section>
+    <div class="grid wide"><section><h2>Visits over time</h2><div class="chart" id="chart"></div><p class="dim" id="chartnote"></p></section><section><h2>Favourite tools <small>by time spent</small></h2><div id="tools"></div></section></div>
+    <section><h2>Share links <small>give each person their own link</small></h2>
+      <div class="bar"><input type="text" id="who" placeholder="Name, e.g. yossi" maxlength="40"><button id="make">Make link and copy</button><span id="link" class="dim"></span></div><div class="scroll" id="sources"></div></section>
+    <div class="grid wide"><section><h2>Devices</h2><div id="devices"></div></section><section><h2>Android or Apple</h2><div id="systems"></div></section><section><h2>Browsers</h2><div id="browsers"></div></section></div>
+    <section><h2>Problems</h2><div class="scroll" id="problems"></div></section>
+    <section><h2>Latest visits</h2><div class="scroll" id="visits"></div></section>
+    <label><input type="checkbox" id="mine"> Don’t count visits from this device</label>
+  </div>
+</main>
+<script src="admin.js"></script>
+</body>
+</html>
