@@ -44,8 +44,8 @@ function play(name, power=.8){
 
 // ---------- The kit. x and y are in shoulder widths from the middle of your shoulders, y going up ----------
 const KIT=[
-  ['crash','Crash',-1.2,.2,.46,'crash'], ['hat','Hi-hat',-1.3,-.7,.4,'hat'], ['snare','Snare',-.55,-1.2,.42,'snare'],
-  ['tom1','High tom',-.4,-.5,.35,'tom1'], ['tom2','Mid tom',.4,-.5,.35,'tom2'], ['floor','Floor tom',.75,-1.3,.45,'floor'], ['ride','Ride',1.27,-.5,.46,'ride'],
+  ['crash','Crash',-1.2,.25,.55,'crash'], ['hat','Hi-hat',-1.3,-.7,.5,'hat'], ['snare','Snare',-.55,-1.3,.56,'snare'],
+  ['tom1','High tom',-.47,-.45,.47,'tom1'], ['tom2','Mid tom',.47,-.45,.47,'tom2'], ['floor','Floor tom',.7,-1.35,.56,'floor'], ['ride','Ride',1.33,-.55,.52,'ride'],
   ['kick','Kick: right knee',0,-2.1,.45,'kick'],
 ];
 const kit=KIT.map(([id,name,x,y,r,sound])=>({id,name,x,y,r,sound,flash:0}));
@@ -80,33 +80,75 @@ function findTip(pixels,k,wrist,reach){
   return n>=3?{x:sx/n/k,y:sy/n/k}:null;
 }
 
-function hand(s, pts, side, now, pixels, k){
+// ---------- Which drum a hand is on ----------
+// Like air drum sticks: the space around you is divided up, so only where your hand is matters, not where the drawing is.
+// x: left or right of your chest, reach: how far forward, high: above or below your shoulders. All in shoulder widths.
+const ZONES=['snare','tom1','tom2','floor','hat','ride','crash'];
+let taught=null; try{ taught=JSON.parse(localStorage.getItem('drumzones')); }catch{}
+function spot(world, side){
+  const w=world[side==='L'?15:16], a=world[11], b=world[12];
+  const S=Math.max(.25,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));
+  return {x:((a.x+b.x)/2-w.x)/S, reach:((a.z+b.z)/2-w.z)/S, high:((a.y+b.y)/2-w.y)/S};
+}
+const apart=(p,q)=>Math.hypot(p.x-q.x,(p.reach-q.reach)*.9,(p.high-q.high)*.8);
+function zoneFor(p, was){
+  if(taught){ let best=ZONES[0]; for(const z of ZONES) if(apart(p,taught[z])<apart(p,taught[best])) best=z;
+    return was && apart(p,taught[was])<apart(p,taught[best])+.12 ? was : best; }
+  // edges move a little away from the drum you are on, so it does not flicker between two
+  const k=(edge,inSide)=>edge+(inSide?-.1:.1);
+  if(p.high>k(-.05,was==='crash')) return 'crash';
+  if(p.x<-k(.85,was==='hat')) return 'hat';
+  if(p.x>k(1.25,was==='ride')) return 'ride';
+  if(p.reach>k(1.05,was==='tom1'||was==='tom2')) return p.x<(was==='tom1'?.12:was==='tom2'?-.12:0)?'tom1':'tom2';
+  return p.x>k(.55,was==='floor')?'floor':'snare';
+}
+
+// a hit is a quick flick or tap downwards, however your stick is angled
+function hand(s, pts, world, side, now, pixels, k){
   const [e,w,pinky,index]=side==='L'?[13,15,17,19]:[14,16,18,20];
-  if(pts[w].v<.4||pts[e].v<.4){ s.tip=null; s.swing=null; return; }
+  if(pts[w].v<.35||pts[e].v<.35){ s.tip=null; s.swing=null; s.zone=null; return; }
   const wr=pts[w], el=pts[e], mid={x:(pts[pinky].x+pts[index].x)/2,y:(pts[pinky].y+pts[index].y)/2};
   const norm=(x,y)=>{ const l=Math.hypot(x,y)||1; return [x/l,y/l]; };
   const arm=norm(wr.x-el.x,wr.y-el.y), grip=norm(mid.x-wr.x,mid.y-wr.y), dir=norm(arm[0]*.65+grip[0]*.35,arm[1]*.65+grip[1]*.35);
   const len=inside(fit).u*$('stick').value/12;
   let tip={x:wr.x+dir[0]*len,y:wr.y+dir[1]*len};
   if(tapeColor!==null && pixels) tip=findTip(pixels,k,wr,Math.max(len*1.8,body.u))||tip;
-  if(s.tip) tip={x:s.tip.x+(tip.x-s.tip.x)*.75,y:s.tip.y+(tip.y-s.tip.y)*.75};
-  const dt=Math.max(.012,(now-(s.t||now))/1000), vy=s.tip?(tip.y-s.tip.y)/dt/body.u:0;   // shoulder widths a second, down is positive
-  const fast=3.2-$('sens').value*.3;
-  if(!s.swing && vy>fast && now-(s.hit||0)>90) s.swing={peak:vy,from:s.tip};
+  const p=spot(world,side);
+  s.p=s.p?{x:s.p.x+(p.x-s.p.x)*.5,reach:s.p.reach+(p.reach-s.p.reach)*.4,high:s.p.high+(p.high-s.p.high)*.5}:p;
+  if(!s.swing) s.zone=zoneFor(s.p,s.zone);       // the drum is chosen before the stick comes down
+  // the flick of the hand counts double, so small wrist strokes and drum rolls register
+  const beat=wr.y+(mid.y-wr.y)*2 + (tapeColor!==null?(tip.y-wr.y)*.5:0);
+  const dt=Math.max(.012,(now-(s.t||now))/1000), vy=s.beat===undefined?0:(beat-s.beat)/dt/body.u;
+  const fast=2.1-$('sens').value*.19;
+  if(vy<-.25) s.up=true;                        // the hand has to come back up before the next hit
+  if(!s.swing && s.up!==false && vy>fast && now-(s.hit||0)>60) s.swing={peak:vy,from:s.beat};
   else if(s.swing){
     s.swing.peak=Math.max(s.swing.peak,vy);
-    if(vy<s.swing.peak*.35){ strike(s.swing.from,tip,s.swing.peak); s.swing=null; s.hit=now; }  // the stick has stopped: that is the hit
+    if(vy<s.swing.peak*.4){
+      if(beat-s.swing.from>body.u*.07){ play(s.zone==='hat'&&state.footL.up?'open':s.zone, s.swing.peak/7); s.hit=now; s.up=false; }
+      s.swing=null;
+    }
   }
-  s.wrist=wr; s.tip=tip; s.t=now;
+  s.beat=beat; s.wrist=wr; s.tip=tip; s.t=now;
 }
-// play the drum where the stroke ended; if it went right through, the lowest one it crossed
-function strike(from,to,speed){
-  const pads=kit.filter(p=>p.id!=='kick').map(p=>({p,...padAt(p)}));
-  const inside=(a,x,y)=>((x-a.x)/(a.rx*1.15))**2+((y-a.y)/(a.ry*2))**2<=1;
-  let hit=pads.filter(a=>inside(a,to.x,to.y)).sort((a,b)=>Math.hypot(a.x-to.x,a.y-to.y)-Math.hypot(b.x-to.x,b.y-to.y))[0];
-  if(!hit) hit=pads.filter(a=>from.y<a.y&&to.y>a.y&&Math.abs(from.x+(to.x-from.x)*(a.y-from.y)/(to.y-from.y)-a.x)<a.rx*1.1).sort((a,b)=>b.y-a.y)[0];
-  if(hit) play(hit.p.id==='hat' && state.footL.up ? 'open' : hit.p.sound, speed/9);
+
+// ---------- Teaching the page your own positions ----------
+let lesson=null;
+const nameOf=id=>kit.find(p=>p.id===id).name;
+function teachStep(now){
+  const z=ZONES[lesson.i], left=3.5-(now-lesson.since)/1000;
+  if(left<1.2) for(const h of [state.L,state.R]) if(h.p) lesson.samples.push(h.p);
+  lesson.text=`Hold both sticks on the ${nameOf(z).toUpperCase()}: ${Math.max(1,Math.ceil(left))}`;
+  say(lesson.text);
+  if(left>0) return;
+  if(!lesson.samples.length){ lesson.since=now; return; }
+  const n=lesson.samples.length, sum=lesson.samples.reduce((a,p)=>({x:a.x+p.x,reach:a.reach+p.reach,high:a.high+p.high}),{x:0,reach:0,high:0});
+  lesson.got[z]={x:sum.x/n,reach:sum.reach/n,high:sum.high/n}; chime();
+  lesson.i++; lesson.since=now; lesson.samples=[];
+  if(lesson.i===ZONES.length){ taught=lesson.got; try{ localStorage.setItem('drumzones',JSON.stringify(taught)); }catch{} lesson=null; teachLabel(); say('Learned your positions. Play!'); }
 }
+const teachLabel=()=>{ $('teach').textContent=lesson?'Stop teaching':taught?'Forget my positions':'Teach my positions'; };
+
 // a knee (or a foot) going up and coming down again is one kick
 function foot(s, pts, side, now){
   const [knee,toe]=side==='L'?[25,31]:[26,32];
@@ -141,13 +183,13 @@ function place(now){
   else if(now-still.since>3500) setLock(true);
 }
 // your first hit after settling down locks the kit where it is
-const settled=now=>!locked && still && now-still.since>700;
+const settled=now=>!lesson && !locked && still && now-still.since>700;
 
 function follow(now){
   if(video.paused && !document.hidden) video.play().catch(()=>{});
   if(video.currentTime===lastTime) return; lastTime=video.currentTime;
-  const r=landmarker.detectForVideo(video,now), l=r.landmarks[0];
-  if(!l){ body=null; still=null; say('I can’t see you. Sit where your face shows.'); return; }
+  const r=landmarker.detectForVideo(video,now), l=r.landmarks[0], world=r.worldLandmarks?.[0];
+  if(!l||!world){ body=null; still=null; say('I can’t see you. Sit where your face shows.'); return; }
   const [vw,vh]=frameSize();
   const pts=l.map(p=>({x:(1-p.x)*vw,y:p.y*vh,v:p.visibility??1,near:p.x>-.05&&p.x<1.05&&p.y>-.05&&p.y<1.08}));
   const gap=(a,b)=>Math.hypot(pts[a].x-pts[b].x,pts[a].y-pts[b].y);
@@ -160,9 +202,17 @@ function follow(now){
   let pixels=null, k=1;
   if(tapeColor!==null){ small.width=320; small.height=Math.round(320*vh/vw); sg.drawImage(video,0,0,small.width,small.height); pixels=sg.getImageData(0,0,small.width,small.height).data; k=320/vw; }
   const before=hits.length, last=hits.at(-1);
-  hand(state.L,pts,'L',now,pixels,k); hand(state.R,pts,'R',now,pixels,k); foot(state.footL,pts,'L',now); foot(state.footR,pts,'R',now);
+  hand(state.L,pts,world,'L',now,pixels,k); hand(state.R,pts,world,'R',now,pixels,k); foot(state.footL,pts,'L',now); foot(state.footR,pts,'R',now);
   if((hits.length>before||hits.at(-1)!==last) && settled(now)) setLock(true);
+  if(lesson) teachStep(now);
 }
+$('teach').onclick = () => {
+  if(lesson){ lesson=null; }
+  else if(taught){ taught=null; try{ localStorage.removeItem('drumzones'); }catch{} say('Back to the normal positions.'); }
+  else { if(!live||!body) return say('Start the camera and let it see you first.'); lesson={i:0,since:performance.now(),samples:[],got:{},text:''}; document.body.classList.add('clean'); }
+  teachLabel();
+};
+teachLabel();
 $('lock').onclick = () => { if(!live||!body) return say('Start the camera first.'); setLock(!locked); };
 
 const within=(p,sec,what)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error(what+' took too long. Check your internet and try again.')),sec*1000))]);
@@ -190,6 +240,7 @@ $('start').onclick = async () => {
 // ---------- Drawing ----------
 let view={s:1,x:0,y:0};
 function drum(p,now){
+  const on=live&&body?[['L',state.L],['R',state.R]].filter(([,h])=>h.zone===p.id&&h.tip).map(([n])=>n):[];
   const a=padAt(p), glow=Math.max(0,1-(now-p.flash)/220), cymbal=['hat','crash','ride'].includes(p.id);
   g.save(); g.translate(a.x,a.y); g.shadowColor=`rgba(246,192,124,${glow})`; g.shadowBlur=40*glow;
   g.globalAlpha=live?.78:.95;
@@ -209,9 +260,10 @@ function drum(p,now){
     g.beginPath(); g.ellipse(0,depth,a.rx,a.ry,0,0,Math.PI); g.stroke();
     oval(0,a.rx,a.ry,glow?'#fff0d8':'#e9e0cf','#cfd0d4',a.rx*.08);
   }
+  if(on.length){ g.shadowBlur=0; g.globalAlpha=1; g.strokeStyle='#ffd27a'; g.lineWidth=a.rx*.07; g.beginPath(); g.ellipse(0,0,a.rx*1.12,a.ry*1.3,0,0,7); g.stroke(); }
   g.restore();
-  g.fillStyle='#f3ece3'; g.font=`600 ${Math.max(15,a.rx*.2)}px Inter,sans-serif`; g.textAlign='center'; g.shadowColor='#000'; g.shadowBlur=6;
-  g.fillText(p.name,a.x,p.id==='kick'?a.y+a.ry+a.rx*.3:a.y-a.ry-8); g.shadowBlur=0;
+  g.fillStyle=on.length?'#ffd27a':'#f3ece3'; g.font=`600 ${Math.max(15,a.rx*.2)}px Inter,sans-serif`; g.textAlign='center'; g.shadowColor='#000'; g.shadowBlur=6;
+  g.fillText(on.length?p.name+' · '+on.join(' + '):p.name,a.x,p.id==='kick'?a.y+a.ry+a.rx*.3:a.y-a.ry-8); g.shadowBlur=0;
 }
 function draw(now){
   if(live){ try{ follow(performance.now()); }catch(err){ console.error(err); live=false; say('Body tracking stopped. Reload the page to try again.'); } }
@@ -233,6 +285,7 @@ function draw(now){
   // large writing you can read from your chair
   const big=(text,y,size,color='#f3ece3')=>{ g.font=`600 ${size}px Inter,sans-serif`; size*=Math.min(1,vw*.94/g.measureText(text).width); g.font=`600 ${size}px Inter,sans-serif`; g.textAlign='center'; g.shadowColor='#000'; g.shadowBlur=10; g.fillStyle=color; g.fillText(text,vw/2,y); g.shadowBlur=0; };
   if(!live){ big('1. Put the tablet on the floor, leaning back a little',vh*.84,vh*.04,'#f6c07c'); big('2. Sit about 1.5 metres away, so your face and knees show',vh*.9,vh*.04); big('3. Hold two pencils. The kit follows you and locks on.',vh*.96,vh*.04); }
+  else if(lesson) big(lesson.text,vh*.93,vh*.065,'#f6c07c');
   else if(!locked) big(body?'Following you…':'Show me your face',vh*.93,vh*.08,'#f6c07c');
   requestAnimationFrame(draw);
 }
