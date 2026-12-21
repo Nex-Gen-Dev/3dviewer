@@ -8,140 +8,232 @@
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;overflow:hidden;background:#14100d;color:#f3ece3;font:14px/1.35 Inter,-apple-system,"Segoe UI",Roboto,sans-serif}
   canvas{display:block;touch-action:none}
-  button,select,input[type=text],.file{font:500 14px/1.2 inherit;font-family:inherit;color:#f3ece3;background:#241d17;border:1px solid #4a3a2c;border-radius:10px;padding:9px 13px;min-height:40px;cursor:pointer}
-  .bar{position:fixed;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:rgba(33,26,21,.93);border:1px solid #3a2e24;border-radius:14px}
-  #top{top:8px} #bottom{bottom:8px}
+  button,select,input[type=text],.file{font-weight:500;font-size:14px;font-family:inherit;color:#f3ece3;background:#241d17;border:1px solid #4a3a2c;border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer;touch-action:manipulation;user-select:none}
+  .bar{position:fixed;display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:7px 9px;background:rgba(33,26,21,.9);border:1px solid #3a2e24;border-radius:14px}
+  #top{top:8px;left:8px;right:8px} #bottom{bottom:8px;left:8px;right:8px}
   #top b{font-size:19px;font-weight:500;margin-right:auto}
   #status{color:#c9bba9}
   #track{background:linear-gradient(180deg,#ffd9a6,#e8a558);color:#2a1a0c;font-weight:600;border-radius:999px}
-  input[type=range]{accent-color:#e8a558;width:110px}
-  input[type=text]{flex:1;min-width:150px;background:#171310}
+  input[type=range]{accent-color:#e8a558;width:90px;vertical-align:middle}
+  input[type=text]{flex:1;min-width:140px;background:#171310}
+  #edit{left:50%;transform:translateX(-50%);bottom:var(--above,130px);display:none;width:max-content;max-width:94%;justify-content:center}
+  #walk{position:fixed;left:10px;bottom:var(--above,130px);display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+  #walk button{padding:0;height:44px;opacity:.85}
   .way{position:fixed;transform:translateY(-50%);background:rgba(232,165,88,.92);color:#2a1a0c;font-weight:600;border-radius:999px;padding:6px 12px;pointer-events:none}
-  #cam{position:fixed;right:14px;bottom:130px;width:132px;transform:scaleX(-1);border:1px solid #b97a35;border-radius:10px;touch-action:none;cursor:move}
+  #cam{position:fixed;right:14px;bottom:var(--above,130px);width:132px;transform:scaleX(-1);border:1px solid #b97a35;border-radius:10px;touch-action:none;cursor:move}
   #cam.off{opacity:0;pointer-events:none;width:2px}
   #show{position:fixed;right:8px;bottom:8px;display:none;z-index:5}
-  body.clean .bar{display:none} body.clean #show{display:block}
+  #credit{position:fixed;right:10px;top:var(--below,70px);font-size:11px;color:#c9bba9;text-shadow:0 1px 3px #000} #credit a{color:inherit}
+  body.clean .bar,body.clean #walk,body.clean #credit{display:none!important} body.clean #show{display:block}
 </style>
 </head>
 <body>
 <div id="top" class="bar">
   <button id="home">‹ Home</button><b>Live Stage</b><span id="status">Put on your earbuds, pick a place, press Play.</span>
-  <label>Place <select id="venue"></select></label><button id="track">● Start head tracking</button><button id="center">Recenter</button>
+  <select id="venue" aria-label="Place"></select><button id="turnroom">Turn room ⟳</button><button id="hd">Sharper picture</button><button id="track">● Start head tracking</button><button id="center">Recenter</button>
 </div>
 <div id="bottom" class="bar">
   <button id="play">▶ Play</button><button id="demo">Guitar demo</button>
   <label class="file">Upload your own music<input id="file" type="file" accept="audio/*" hidden></label>
   <input id="url" type="text" placeholder="Direct audio link (.mp3)"><button id="addurl">Play link</button>
+  <select id="add" aria-label="Add to the room"><option value="">＋ Add to the room…</option><option value="monitor">Studio monitor</option><option value="pa">PA speaker on a stand</option><option value="array">Line array</option><option value="sub">Subwoofer</option><option value="wedge">Floor wedge</option><option value="keys">Keyboard on a stand</option></select>
+  <button id="reset">Reset layout</button>
   <label>Volume <input id="vol" type="range" min="0" max="100" value="70"></label>
-  <label>Head turn <input id="gain" type="range" min="1" max="5" step="0.5" value="2.5"></label>
+  <label>Head turn <input id="gain" type="range" min="1" max="4" step="0.25" value="2"></label>
+  <label>Walk strength <input id="stride" type="range" min="1" max="8" step="0.5" value="4"></label>
   <button id="hide">Hide menus</button>
 </div>
+<div id="edit" class="bar"><b id="selname"></b><button data-a="up">Raise</button><button data-a="down">Lower</button><button data-a="turn">Turn ⟳</button><button data-a="side">Channel</button><button data-a="del">Remove</button><button data-a="done">Done</button></div>
+<div id="walk"><span></span><button data-w="f" aria-label="Walk forward">▲</button><span></span><button data-w="l" aria-label="Step left">◀</button><button data-w="b" aria-label="Walk back">▼</button><button data-w="r" aria-label="Step right">▶</button></div>
+<div id="credit">Hall photos: <a href="https://polyhaven.com" target="_blank" rel="noopener">Powered by Poly Haven</a></div>
 <button id="show">Show menus</button>
 <video id="cam" class="off" playsinline muted autoplay></video>
 <audio id="audio" crossorigin="anonymous" loop></audio>
 <script src="guitar.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 const $ = id => document.getElementById(id), say = t => $('status').textContent = t, audio = $('audio');
 $('home').onclick = () => location.href = 'index.html#home';
-let THREE;
-try{ THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'); }
-catch{ say('Could not load the 3D library. Check your internet and reload.'); throw new Error('three'); }
+let THREE, RoundedBoxGeometry, RGBELoader;
+try{
+  THREE = await import('three');
+  ({RoundedBoxGeometry} = await import('three/addons/geometries/RoundedBoxGeometry.js'));
+  ({RGBELoader} = await import('three/addons/loaders/RGBELoader.js'));
+}catch{ say('Could not load the 3D library. Check your internet and reload.'); throw new Error('three'); }
 
-// Speakers: [name, x, height, z, kind]. You sit at 0,0 facing -z. Distances are in metres.
+// photo: a 360° picture from Poly Haven. layout: [kind, x, z, height, channel] in metres. channel 0 left, 1 right, -1 both.
+const FRONT = [['array',-4,-6,1,0],['array',4,-6,1,1],['sub',-2,-5.6,0,-1],['sub',2,-5.6,0,-1]];
 const VENUES = {
-  'Recording studio':{size:[7,3.2,8], echo:.4, wet:.05, wall:0x3a2a1e, floor:0x2a1d14, props:'desk',
-    spk:[['Left monitor',-1.2,1.35,-2,'box'],['Right monitor',1.2,1.35,-2,'box'],['Sub',0,.3,-2.3,'sub']]},
-  'Dance hall':{size:[16,5,18], echo:1.8, wet:.25, wall:0x2b1c2a, floor:0x161210, props:'dance',
-    spk:[['Left front',-5,2.4,-6,'box'],['Right front',5,2.4,-6,'box'],['Left back',-6,2.4,5,'box'],['Right back',6,2.4,5,'box'],['Left sub',-3,.5,-6.5,'sub'],['Right sub',3,.5,-6.5,'sub']]},
-  'Concert hall':{size:[26,11,34], echo:3.2, wet:.4, wall:0x3b2418, floor:0x24160f, props:'concert',
-    spk:[['Left array',-7,5,-12,'array'],['Right array',7,5,-12,'array'],['Left sub',-3,.6,-11,'sub'],['Right sub',3,.6,-11,'sub']]},
-  'Open air':{size:[60,30,70], echo:1, wet:.05, wall:0x0b1020, floor:0x151c12, props:'field', open:true,
-    spk:[['Left array',-9,6,-15,'array'],['Right array',9,6,-15,'array'],['Left sub',-5,.8,-14,'sub'],['Right sub',5,.8,-14,'sub']]},
-  'Everything':{size:[22,9,26], echo:2, wet:.2, wall:0x2a211a, floor:0x1b140f, props:'concert',
-    spk:[['Left array',-7,4.5,-9,'array'],['Right array',7,4.5,-9,'array'],['Left monitor',-1.4,1.1,-2.4,'box'],['Right monitor',1.4,1.1,-2.4,'box'],
-         ['Left side',-6,2,0,'box'],['Right side',6,2,0,'box'],['Left back',-4,3,7,'box'],['Right back',4,3,7,'box'],['Left sub',-3,.6,-8,'sub'],['Right sub',3,.6,-8,'sub']]},
+  'Concert hall':{photo:'music_hall_01', radius:18, echo:2.8, wet:.3, layout:[...FRONT,['wedge',-1.2,-3,0,0],['wedge',1.2,-3,0,1],['keys',0,-4.5,0]]},
+  'Grand music hall':{photo:'music_hall_02', radius:18, echo:3.2, wet:.35, layout:[...FRONT,['keys',2,-4,0]]},
+  'Wedding hall':{photo:'ballroom', radius:14, echo:1.8, wet:.22, layout:[['pa',-3.2,-4,0,0],['pa',3.2,-4,0,1],['sub',-2.2,-4.2,0,-1],['sub',2.2,-4.2,0,-1],['keys',0,-4,0],['wedge',1.5,-2.6,0,-1]]},
+  'Dance hall':{photo:'dancing_hall', radius:16, echo:1.6, wet:.2, layout:[['pa',-4,-4,0,0],['pa',4,-4,0,1],['pa',-4,4,0,0],['pa',4,4,0,1],['sub',-2,-5,0,-1],['sub',2,-5,0,-1]]},
+  'Theatre':{photo:'pretville_cinema', radius:16, echo:1.2, wet:.15, layout:[...FRONT,['monitor',-5,1,1.6,0],['monitor',5,1,1.6,1]]},
+  'Garden wedding':{photo:'outdoor_chapel', radius:30, echo:.5, wet:.04, layout:[['pa',-3,-4,0,0],['pa',3,-4,0,1],['sub',0,-4.5,0,-1],['keys',-1.5,-3.5,0]]},
+  'Everything':{photo:'music_hall_02', radius:18, echo:2, wet:.2, layout:[...FRONT,['monitor',-1,-2,1.2,0],['monitor',1,-2,1.2,1],['pa',-5,0,0,0],['pa',5,0,0,1],['pa',-3,5,0,0],['pa',3,5,0,1],['keys',0,-4.5,0]]},
 };
 for(const k in VENUES) $('venue').add(new Option(k));
-$('venue').value = 'Concert hall';
+const NAMES = {monitor:'Studio monitor',pa:'PA speaker',array:'Line array',sub:'Subwoofer',wedge:'Floor wedge',keys:'Keyboard'};
+const EYE = 1.6;
 
 // ---------- 3D ----------
 const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70,1,.05,300);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.toneMapping = THREE.ACESFilmicToneMapping; document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65,1,.05,300);
 camera.rotation.order = 'YXZ';
-const mat = (color,rough=.6) => new THREE.MeshStandardMaterial({color,roughness:rough});
-const box = (g,w,h,d,color,x,y,z) => { const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color)); m.position.set(x,y,z); g.add(m); return m; };
-function cone(g,r,y,z){
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(r,r*.13,8,28),mat(0x8a7a6a,.3)); ring.position.set(0,y,z);
-  const dome=new THREE.Mesh(new THREE.SphereGeometry(r*.8,20,10,0,Math.PI*2,0,Math.PI/2),mat(0x3a302a,.4)); dome.rotation.x=Math.PI/2; dome.position.set(0,y,z); dome.scale.y=.35;
-  g.add(ring,dome); return dome;
+scene.add(new THREE.HemisphereLight(0xfff2e0,0x302418,.9));
+const sun = new THREE.DirectionalLight(0xffe6c8,1.2); sun.position.set(3,8,5); scene.add(sun);
+
+function canvasTex(size,paint,repeat=1){
+  const c=document.createElement('canvas'); c.width=c.height=size; paint(c.getContext('2d'),size);
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(repeat,repeat); t.colorSpace=THREE.SRGBColorSpace; return t;
 }
-function cabinet(kind){
-  const g=new THREE.Group(), cones=[];
-  const [w,h,d] = kind==='array'?[.9,3.2,.7]:kind==='sub'?[1.1,1,.9]:[.55,.85,.45];
-  box(g,w,h,d,0x5a321f,0,0,0); box(g,w*.9,h*.95,.02,0x15110f,0,0,d/2+.01);
-  if(kind==='array') for(let i=0;i<7;i++) cones.push(cone(g,.17,-1.35+i*.45,d/2+.04));
-  else if(kind==='sub') cones.push(cone(g,.38,0,d/2+.04));
-  else { cones.push(cone(g,w*.33,-h*.16,d/2+.04)); cones.push(cone(g,w*.13,h*.27,d/2+.04)); }
-  return {g,cones,h};
+const walnut = canvasTex(256,(g,s)=>{ g.fillStyle='#4a2a18'; g.fillRect(0,0,s,s); for(let i=0;i<160;i++){ g.strokeStyle=`rgba(${i%3?20:140},${i%3?8:80},${i%3?2:40},.35)`; g.lineWidth=1+i%4; const x=(i*53)%s; g.beginPath(); g.moveTo(x,0); g.bezierCurveTo(x+12,s*.3,x-14,s*.7,x+4,s); g.stroke(); } });
+const mesh = canvasTex(128,(g,s)=>{ g.fillStyle='#1c1c1e'; g.fillRect(0,0,s,s); g.fillStyle='#000'; for(let y=0;y<s;y+=8) for(let x=0;x<s;x+=8){ g.beginPath(); g.arc(x+(y%16?4:0),y+4,2.6,0,7); g.fill(); } },3);
+const soft = canvasTex(128,(g,s)=>{ const r=g.createRadialGradient(64,64,8,64,64,62); r.addColorStop(0,'rgba(0,0,0,.65)'); r.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=r; g.fillRect(0,0,s,s); });
+const M = (color,roughness=.5,metalness=0,extra={}) => new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
+const PAINT=M(0x141416,.55,.15), WOOD=M(0xffffff,.4,0,{map:walnut}), GRILLE=M(0xffffff,.45,.6,{map:mesh}), RUBBER=M(0x0a0a0a,.85), CONE=M(0x2b2b2f,.6,.1,{side:THREE.DoubleSide}), CHROME=M(0xd0d0d4,.25,1), BRASS=M(0xc9a15a,.3,1), IVORY=M(0xf2eee4,.35), EBONY=M(0x0b0b0c,.3);
+function add(g,geo,mat,x=0,y=0,z=0){ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); g.add(m); return m; }
+const rbox=(w,h,d,r=.02)=>new RoundedBoxGeometry(w,h,d,3,r), cyl=(a,b,h,n=24)=>new THREE.CylinderGeometry(a,b,h,n);
+function rod(g,a,b,r=.018,mat=CHROME){ const d=b.clone().sub(a), m=add(g,cyl(r,r,d.length(),10),mat); m.position.copy(a).addScaledVector(d,.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()); return m; }
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+// a loudspeaker driver: rubber surround, paper cone, dust cap and screws
+function driver(g,r,x,y,z){
+  add(g,new THREE.TorusGeometry(r*1.08,r*.07,10,40),PAINT,x,y,z);
+  add(g,new THREE.TorusGeometry(r*.9,r*.11,12,40),RUBBER,x,y,z);
+  const profile=[[.24,-.26],[.45,-.17],[.68,-.08],[.84,0]].map(([a,b])=>new THREE.Vector2(a*r,b*r));
+  const moving=new THREE.Group(); moving.position.set(x,y,z); g.add(moving);
+  add(moving,new THREE.LatheGeometry(profile,40),CONE).rotation.x=Math.PI/2;
+  add(moving,new THREE.SphereGeometry(r*.27,20,12),CHROME,0,0,-r*.24).scale.z=.5;
+  for(let i=0;i<6;i++){ const a=i/6*Math.PI*2; add(g,new THREE.SphereGeometry(r*.035,8,6),CHROME,x+Math.cos(a)*r*1.08,y+Math.sin(a)*r*1.08,z+r*.07); }
+  return moving;
 }
-function tag(text){
-  const c=document.createElement('canvas'); c.width=512; c.height=96; const x=c.getContext('2d');
-  x.fillStyle='rgba(20,14,10,.85)'; x.fillRect(0,0,512,96); x.fillStyle='#ffd9a6'; x.font='600 54px system-ui'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(text,256,50);
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,sizeAttenuation:false})); s.scale.set(.16,.03,1); return s;
-}
-let venue, world, things=[], ball;
-function props(V){
-  const [W,H,D]=V.size;
-  if(V.props==='desk'){
-    box(world,2.6,.08,.9,0x4a2d1c,0,.75,-1.2); for(const x of [-1.2,1.2]) box(world,.08,.75,.8,0x2a1a10,x,.37,-1.2);
-    for(let i=0;i<12;i++){ box(world,.03,.01,.4,0x111111,-.9+i*.165,.8,-1.15); box(world,.07,.04,.05,0xe8a558,-.9+i*.165,.82,-1.25+((i*7)%5)*.05); }
-    for(let i=0;i<30;i++) box(world,.35,.35,.06,(i%2)?0x1d1612:0x2c2019,-2.6+(i%10)*.57,1+Math.floor(i/10)*.55,-D/2+.1);
-  }
-  if(V.props==='dance'){
-    for(let i=-4;i<4;i++) for(let j=-5;j<3;j++) box(world,1,.02,1,(i+j)%2?0xd8cbb8:0x2a2420,i+.5,.011,j+.5);
-    ball=new THREE.Mesh(new THREE.IcosahedronGeometry(.6,2),new THREE.MeshStandardMaterial({color:0xffffff,metalness:.9,roughness:.15,flatShading:true})); ball.position.set(0,H-1,-2); world.add(ball);
-    box(world,5,.6,2,0x3a2418,0,.3,-7.5); box(world,2,.5,.8,0x15110f,0,.9,-7.4);
-  }
-  if(V.props==='concert'||V.props==='field'){
-    const z=V.props==='field'?-18:-D/2+4.5;
-    box(world,16,1,6,0x6a4127,0,.5,z);
-    for(const x of [-3,0,3]){ box(world,.5,1.3,.4,0x120e0c,x,1.65,z); const head=new THREE.Mesh(new THREE.SphereGeometry(.25,16,12),mat(0x2a211a)); head.position.set(x,2.55,z); world.add(head); }
-    box(world,17,.3,.3,0x8a8078,0,V.props==='field'?9:Math.min(H-.5,8),z-2); for(const x of [-8.5,8.5]) box(world,.3,9,.3,0x8a8078,x,4.5,z-2);
-    for(let r=0;r<6;r++) for(let c=-6;c<=6;c++){
-      const x=c*.9, zz=-4+r*1.4+(r>2?1:0); if(Math.abs(x)<.5 && Math.abs(zz)<1) continue;
-      if(V.props==='concert'){ box(world,.6,.1,.5,0x7a2222,x,.45,zz); box(world,.6,.35,.1,0x7a2222,x,.65,zz+.28); }
-      else if(zz<-.5){ box(world,.4,.8,.25,0x0d0b0a,x+(r%2)*.4,.4,zz-2); const p=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),mat(0x1a1512)); p.position.set(x+(r%2)*.4,.98,zz-2); world.add(p); }
+function horn(g,w,h,x,y,z){ const m=add(g,cyl(.5,.12,.08,4),PAINT,x,y,z); m.rotation.set(Math.PI/2,Math.PI/4,0); m.scale.set(w*1.4,1,h*1.4); add(g,new THREE.SphereGeometry(h*.16,12,8),BRASS,x,y,z-.02); }
+function shadow(g,w,d){ const m=add(g,new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false}),0,.005,0); m.rotation.x=-Math.PI/2; return m; }
+
+// builds a thing standing on y=0 and returns its moving cones and the height the sound comes from
+function build(kind){
+  const g=new THREE.Group(), body=new THREE.Group(), cones=[]; g.add(body); let ear=.5;
+  if(kind==='monitor'){
+    add(body,rbox(.34,.56,.3,.03),WOOD,0,.28,0); add(body,rbox(.3,.52,.02,.01),PAINT,0,.28,.15);
+    cones.push(driver(body,.11,0,.19,.17), driver(body,.04,0,.43,.17)); ear=.3;
+  } else if(kind==='pa'){
+    const stand=V3(0,1.2,0);
+    for(let i=0;i<3;i++){ const a=i*2.094; rod(body,V3(Math.cos(a)*.55,0,Math.sin(a)*.55),V3(0,.6,0)); }
+    rod(body,V3(0,.1,0),stand,.028);
+    add(body,rbox(.52,.86,.4,.07),PAINT,0,1.62,0); cones.push(driver(body,.18,0,1.48,.21)); horn(body,.26,.14,0,1.87,.21);
+    add(body,rbox(.14,.035,.01,.005),CHROME,0,1.23,.205); ear=1.65;
+  } else if(kind==='array'){
+    // curved hang of cabinets on a flying frame
+    let y=1.45, z=0;
+    for(let i=0;i<7;i++){
+      const tilt=(6-i)*-.035+.0, box=new THREE.Group(); box.position.set(0,y,z); box.rotation.x=-tilt-.06*(6-i)/6+((i<3)?(3-i)*.07:0); body.add(box);
+      add(box,rbox(.98,.27,.52,.025),PAINT); add(box,rbox(.3,.22,.02,.008),GRILLE,0,0,.265);
+      for(const x of [-.32,.32]){ cones.push(driver(box,.09,x,0,.268)); add(box,rbox(.04,.27,.06,.01),CHROME,x*1.53,0,.2); }
+      y+=.285;
     }
-  }
-}
-function buildScene(){
-  venue = VENUES[$('venue').value];
-  if(world){ world.traverse(o=>{ o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); scene.remove(world); }
-  world = new THREE.Group(); scene.add(world); ball=null;
-  const [W,H,D]=venue.size;
-  scene.background = new THREE.Color(venue.open?0x070b18:0x0e0a08);
-  world.add(new THREE.HemisphereLight(0xfff0dd,0x2a1c12,1.6));
-  const sun=new THREE.DirectionalLight(0xffe0bb,1.4); sun.position.set(3,8,4); world.add(sun);
-  box(world,W,.1,D,venue.floor,0,-.06,0);
-  const grid=new THREE.GridHelper(Math.max(W,D),Math.round(Math.max(W,D)),0x5a4128,0x34261a); grid.position.y=.002; if(venue.props!=='dance') world.add(grid);
-  if(venue.open){
-    const pts=[]; for(let i=0;i<600;i++){ const a=i*2.4, y=8+(i*37%60); pts.push(Math.cos(a)*90,y,Math.sin(a)*90); }
-    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3)); world.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:.45})));
+    add(body,rbox(1.1,.1,.6,.02),CHROME,0,y-.04,0);
+    for(const x of [-.45,.45]) rod(body,V3(x,y,0),V3(x*.1,y+4,0),.008,EBONY);
+    ear=2.3;
+  } else if(kind==='sub'){
+    add(body,rbox(.95,.72,.75,.04),PAINT,0,.39,0); cones.push(driver(body,.25,-.19,.39,.39));
+    for(let i=0;i<5;i++) add(body,rbox(.26,.035,.02,.01),RUBBER,.27,.2+i*.09,.38);
+    for(const x of [-.4,.4]) for(const y of [.08,.7]) add(body,rbox(.1,.1,.06,.02),CHROME,x,y,.36);
+    ear=.4;
+  } else if(kind==='wedge'){
+    const s=new THREE.Shape([V3(-.28,0,0),V3(.28,0,0),V3(.28,.1,0),V3(-.12,.38,0),V3(-.28,.38,0)]);
+    const w=add(body,new THREE.ExtrudeGeometry(s,{depth:.66,bevelSize:.015,bevelThickness:.015}),PAINT,-.33,0,0); w.rotation.y=Math.PI/2; w.position.z=0;
+    const face=new THREE.Group(); face.position.set(0,.25,.085); face.rotation.x=-.96; body.add(face);
+    add(face,rbox(.62,.44,.02,.008),GRILLE,0,0,0); cones.push(driver(face,.12,-.13,0,.02)); horn(face,.16,.12,.16,0,.02); ear=.3;
   } else {
-    for(const [w,h,d,x,y,z] of [[W,H,.2,0,H/2,-D/2],[W,H,.2,0,H/2,D/2],[.2,H,D,-W/2,H/2,0],[.2,H,D,W/2,H/2,0]]) box(world,w,h,d,venue.wall,x,y,z);
-    for(let z=-D/2+2;z<D/2;z+=4) for(const x of [-W/2+.2,W/2-.2]){ const lamp=box(world,.1,.6,.35,0x000000,x,H*.55,z); lamp.material.emissive.set(0xe8a558); }
-    box(world,W,.1,D,0x17110d,0,H,0);
+    // keyboard on an X stand
+    for(const x of [-.5,.5]){ rod(body,V3(x,0,-.2),V3(x,.86,.2),.022,EBONY); rod(body,V3(x,0,.2),V3(x,.86,-.2),.022,EBONY); }
+    add(body,rbox(1.36,.11,.42,.025),EBONY,0,.91,0); for(const x of [-.66,.66]) add(body,rbox(.05,.13,.42,.015),WOOD,x,.93,0);
+    for(let i=0;i<36;i++){ const x=-.612+i*.035; add(body,rbox(.032,.025,.2,.004),IVORY,x,.975,.09); if(![2,6].includes(i%7) && i<35) add(body,rbox(.02,.03,.12,.003),EBONY,x+.0175,.995,.045); }
+    add(body,rbox(.34,.012,.08,.003),M(0x1a3a44,.2,0,{emissive:0x2aa0b8,emissiveIntensity:.7}),0,.972,-.12);
+    for(let i=0;i<8;i++) add(body,cyl(.016,.016,.025,12),CHROME,.24+i*.045,.975,-.12);
+    ear=1;
   }
-  props(venue);
-  things = venue.spk.map(([name,x,y,z,kind])=>{
-    const c=cabinet(kind); c.g.position.set(x,y,z); c.g.rotation.y=Math.atan2(-x,-z); world.add(c.g);
-    const label=tag(name); label.position.set(x,y+c.h/2+.3,z); world.add(label);
-    const rings=[0,1,2].map(i=>{ const r=new THREE.Mesh(new THREE.RingGeometry(.48,.52,48),new THREE.MeshBasicMaterial({color:0xf6c07c,transparent:true,side:THREE.DoubleSide,depthWrite:false})); r.position.set(x,y,z); r.lookAt(0,1.2,0); r.userData.phase=i/3; world.add(r); return r; });
-    const way=document.createElement('div'); way.className='way'; way.hidden=true; document.body.appendChild(way);
-    return {name,pos:new THREE.Vector3(x,y,z),kind,side:name.startsWith('Right')?1:name.startsWith('Left')?0:-1,cones:c.cones,rings,way};
-  });
+  const floorShade=shadow(g,kind==='array'?2:1.6,kind==='array'?1.4:1.3);
+  return {g,body,cones,ear,floorShade};
 }
+
+// ---------- The hall photo, laid onto a floor so you can walk inside it ----------
+let room=null, photo=null, roomTurn=0, sharp=false, loading=0;
+function skyMesh(tex,radius){
+  const geo=new THREE.SphereGeometry(radius,96,64); geo.scale(1,1,-1);
+  const p=geo.attributes.position, v=new THREE.Vector3(), h=EYE, floor=-h*1.5;
+  for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i); if(v.y<0){ const f=v.y<floor ? -h/v.y : 1-v.y*v.y/(3*floor*floor); v.multiplyScalar(f); p.setXYZ(i,v.x,v.y,v.z); } }
+  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex})); m.position.y=h; return m;
+}
+function plainRoom(){
+  const g=new THREE.Group(); const grid=new THREE.GridHelper(40,40,0x5a4128,0x34261a); g.add(grid); return g;
+}
+async function loadRoom(){
+  const V=VENUES[$('venue').value], run=++loading, res=sharp?'4k':'2k';
+  say('Loading the '+$('venue').value.toLowerCase()+' photo…');
+  try{
+    const tex=await new RGBELoader().loadAsync(`https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/${res}/${V.photo}_${res}.hdr`);
+    if(run!==loading){ tex.dispose(); return; }
+    tex.mapping=THREE.EquirectangularReflectionMapping;
+    clearRoom(); photo=tex; scene.environment=tex; room=skyMesh(tex,V.radius); room.rotation.y=roomTurn; scene.add(room);
+    say($('venue').value+' ready. Tap a speaker to move it.');
+  }catch(err){
+    if(run!==loading) return;
+    console.error(err); clearRoom(); room=plainRoom(); scene.add(room); say('The hall photo did not load. Check your internet and pick the place again.');
+  }
+}
+function clearRoom(){ if(room){ scene.remove(room); room.geometry?.dispose(); room.material?.dispose(); room=null; } photo?.dispose(); photo=null; scene.environment=null; }
+
+// ---------- Things in the room ----------
+let things=[], selected=null;
+const key = () => 'stage:'+$('venue').value;
+const marker=new THREE.Mesh(new THREE.RingGeometry(.62,.7,48),new THREE.MeshBasicMaterial({color:0xf6c07c,transparent:true,opacity:.9,side:THREE.DoubleSide,depthTest:false})); marker.rotation.x=-Math.PI/2; marker.visible=false; scene.add(marker);
+function place(kind,x,z,y=0,side,turn){
+  const t={kind,x,z,y,side:side ?? (x<-.3?0:x>.3?1:-1),turn:turn||0, ...build(kind)};
+  t.g.userData.thing=t; scene.add(t.g);
+  t.rings = kind==='keys' ? [] : [0,1,2].map(i=>{ const r=new THREE.Mesh(new THREE.RingGeometry(.485,.5,48),new THREE.MeshBasicMaterial({color:0xffd9a6,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false})); r.userData.phase=i/3; scene.add(r); return r; });
+  t.way=document.createElement('div'); t.way.className='way'; t.way.hidden=true; document.body.appendChild(t.way);
+  things.push(t); move(t); return t;
+}
+function move(t){
+  t.g.position.set(t.x,0,t.z); t.g.rotation.y=Math.atan2(-t.x,-t.z)+t.turn;
+  t.body.position.y=t.y; t.floorShade.material.opacity=Math.max(.15,1-t.y/3);
+  const pos=V3(t.x,t.y+t.ear,t.z);
+  t.rings.forEach(r=>{ r.position.copy(pos); r.lookAt(0,EYE,0); });
+  if(t.pan) setPan(t);
+}
+function remove(t){ scene.remove(t.g,...t.rings); t.way.remove(); t.nodes?.forEach(n=>n.disconnect()); things=things.filter(o=>o!==t); }
+function layout(fresh){
+  [...things].forEach(remove); select(null);
+  let saved; if(!fresh) try{ saved=JSON.parse(localStorage.getItem(key())); }catch{}
+  for(const s of saved || VENUES[$('venue').value].layout) place(...s);
+  wire();
+}
+function save(){ try{ localStorage.setItem(key(),JSON.stringify(things.map(t=>[t.kind,t.x,t.z,t.y,t.side,t.turn]))); }catch{} }
+const sideName = t => t.side<0?'both sides':t.side?'right':'left';
+function select(t){
+  selected=t; $('edit').style.display=t?'flex':'none'; marker.visible=!!t;
+  if(t) $('selname').textContent = NAMES[t.kind]+(t.kind==='keys'?'':' · '+sideName(t));
+}
+$('edit').onclick = e => {
+  const a=e.target.dataset.a, t=selected; if(!a||!t) return;
+  if(a==='up') t.y=Math.min(5,t.y+.25);
+  if(a==='down') t.y=Math.max(0,t.y-.25);
+  if(a==='turn') t.turn+=Math.PI/8;
+  if(a==='side' && t.kind!=='keys'){ t.side = t.side===0?1:t.side===1?-1:0; wire(); select(t); }
+  if(a==='del'){ remove(t); select(null); wire(); }
+  if(a==='done') select(null);
+  if(selected) move(t);
+  save();
+};
+$('add').onchange = () => {
+  const kind=$('add').value; $('add').value=''; if(!kind) return;
+  const fx=Math.sin(now.yaw*+$('gain').value), fz=-Math.cos(now.yaw*+$('gain').value);
+  const t=place(kind,camera.position.x+fx*3,camera.position.z+fz*3,kind==='monitor'?1:0);
+  wire(); select(t); save();
+};
+$('reset').onclick = () => { try{ localStorage.removeItem(key()); }catch{} layout(true); };
 
 // ---------- Sound ----------
 let ctx, N;
@@ -154,32 +246,37 @@ function sound(){
   const vol=ctx.createGain(), wet=ctx.createGain(), bus=ctx.createGain(), conv=ctx.createConvolver(), limit=ctx.createDynamicsCompressor(), meter=ctx.createAnalyser();
   limit.threshold.value=-6; limit.ratio.value=12;
   bus.connect(vol); bus.connect(conv).connect(wet).connect(vol); vol.connect(limit).connect(ctx.destination); limit.connect(meter);
-  N={split,bus,vol,wet,conv,meter,parts:[]}; wire();
+  N={split,bus,vol,wet,conv,meter,echo:0}; wire();
+}
+function setPan(t){
+  const p=t.pan, y=t.y+t.ear;
+  if(p.positionX){ p.positionX.value=t.x; p.positionY.value=y; p.positionZ.value=t.z; } else p.setPosition(t.x,y,t.z);
 }
 function wire(){
   if(!N) return;
-  N.parts.forEach(p=>p.forEach(n=>n.disconnect())); N.split.disconnect();
-  const V=venue, mains=things.filter(t=>t.kind!=='sub').length;
-  N.parts = things.map(t=>{
-    const trim=ctx.createGain(), pan=ctx.createPanner(), filter=ctx.createBiquadFilter(), used=[filter,trim,pan];
-    filter.type=t.kind==='sub'?'lowpass':'highpass'; filter.frequency.value=t.kind==='sub'?100:70;
-    pan.panningModel='HRTF'; pan.distanceModel='inverse'; pan.refDistance=2; pan.rolloffFactor=t.kind==='array'?.3:.6;
-    if(pan.positionX){ pan.positionX.value=t.pos.x; pan.positionY.value=t.pos.y; pan.positionZ.value=t.pos.z; } else pan.setPosition(t.pos.x,t.pos.y,t.pos.z);
-    trim.gain.value = (t.kind==='sub'?.8:1.6)/Math.sqrt(mains/2);
+  const V=VENUES[$('venue').value];
+  N.split.disconnect(); things.forEach(t=>{ t.nodes?.forEach(n=>n.disconnect()); t.nodes=t.pan=null; });
+  const list=things.filter(t=>t.kind!=='keys'), mains=Math.max(2,list.filter(t=>t.kind!=='sub').length);
+  for(const t of list){
+    const filter=ctx.createBiquadFilter(), trim=ctx.createGain(), pan=ctx.createPanner(), sub=t.kind==='sub';
+    filter.type=sub?'lowpass':'highpass'; filter.frequency.value=sub?100:({array:80,pa:70,monitor:55,wedge:110})[t.kind];
+    pan.panningModel='HRTF'; pan.distanceModel='inverse'; pan.refDistance=2; pan.rolloffFactor=t.kind==='array'?.7:1;
+    trim.gain.value=(sub?1:2)/Math.sqrt(mains/2);
     if(t.side<0){ N.split.connect(filter,0); N.split.connect(filter,1); } else N.split.connect(filter,t.side);
     filter.connect(trim).connect(pan).connect(N.bus);
-    return used;
-  });
-  const len=Math.round(ctx.sampleRate*V.echo), ir=ctx.createBuffer(2,len,ctx.sampleRate);
-  for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
-  N.conv.buffer=ir; N.wet.gain.value=V.wet*.6; N.vol.gain.value=$('vol').value/70;
+    t.nodes=[filter,trim,pan]; t.pan=pan; setPan(t);
+  }
+  if(N.echo!==V.echo){ N.echo=V.echo;
+    const len=Math.round(ctx.sampleRate*V.echo), ir=ctx.createBuffer(2,len,ctx.sampleRate);
+    for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
+    N.conv.buffer=ir;
+  }
+  N.wet.gain.value=V.wet*.5; N.vol.gain.value=$('vol').value/70;
 }
 $('vol').oninput = () => { if(N) N.vol.gain.value=$('vol').value/70; };
 
 let demo;
-function play(src,name){
-  sound(); audio.src=src; audio.play().then(()=>say('Playing: '+name)).catch(()=>say('That song could not be played.'));
-}
+function play(src,name){ sound(); audio.src=src; audio.play().then(()=>say('Playing: '+name)).catch(()=>say('That song could not be played.')); }
 const playDemo = () => play(demo ||= guitarDemo(),'Guitar demo');
 $('demo').onclick = playDemo;
 $('play').onclick = () => { if(!audio.src) return playDemo(); sound(); audio.paused?audio.play():audio.pause(); };
@@ -187,27 +284,54 @@ audio.onplay = () => $('play').textContent='❚❚ Pause'; audio.onpause = () =>
 $('file').onchange = e => { const f=e.target.files[0]; if(f) play(URL.createObjectURL(f),f.name); e.target.value=''; };
 $('addurl').onclick = () => { const u=$('url').value.trim(); if(!/^https:\/\//.test(u)) return say('Paste a link that starts with https://'); play(u,u.split('/').pop()||u); };
 audio.onerror = () => say('That link does not allow this page to use its sound. Download the song and upload it.');
-$('venue').onchange = () => { things.forEach(t=>t.way.remove()); buildScene(); wire(); };
+$('venue').onchange = () => { roomTurn=0; stepped.set(0,0,0); layout(); loadRoom(); };
+$('turnroom').onclick = () => { roomTurn+=Math.PI/4; if(room) room.rotation.y=roomTurn; };
+$('hd').onclick = () => { sharp=!sharp; $('hd').textContent=sharp?'Lighter picture':'Sharper picture'; loadRoom(); };
 $('hide').onclick = () => document.body.classList.add('clean'); $('show').onclick = () => document.body.classList.remove('clean');
 
-// ---------- Looking around ----------
-const head={yaw:0,pitch:0,x:0,z:0}, now={...head};
+// ---------- Looking, walking and touching ----------
+const head={yaw:0,pitch:0,x:0,y:0,z:0}, now={...head}, stepped=new THREE.Vector3();
+const walking=new Set();
+for(const b of document.querySelectorAll('#walk button')){
+  b.onpointerdown=e=>{ b.setPointerCapture(e.pointerId); walking.add(b.dataset.w); };
+  b.onpointerup=b.onpointercancel=()=>walking.delete(b.dataset.w);
+}
+const ray=new THREE.Raycaster(), el=renderer.domElement;
 let drag=null;
-const el=renderer.domElement;
-el.onpointerdown = e => { drag={x:e.clientX,y:e.clientY,yaw:head.yaw,pitch:head.pitch}; el.setPointerCapture(e.pointerId); };
-el.onpointermove = e => { if(!drag||live) return; const g=+$('gain').value; head.yaw=drag.yaw-(e.clientX-drag.x)/innerWidth*4/g; head.pitch=drag.pitch+(e.clientY-drag.y)/innerHeight*2/g; };
-el.onpointerup = el.onpointercancel = () => drag=null;
+const aim=e=>ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
+el.onpointerdown = e => {
+  if(drag) return;
+  aim(e); const hit=ray.intersectObjects(things.map(t=>t.body),true)[0];
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:head.yaw,pitch:head.pitch};
+  if(hit){
+    let o=hit.object; while(!o.userData.thing) o=o.parent;
+    const t=o.userData.thing; select(t); drag.thing=t;
+    // drag on a level plane at the height you touched
+    drag.plane=new THREE.Plane(V3(0,1,0),-Math.min(hit.point.y,EYE-.4));
+    const p=ray.ray.intersectPlane(drag.plane,new THREE.Vector3()); drag.off=p?{x:t.x-p.x,z:t.z-p.z}:null;
+  } else select(null);
+  el.setPointerCapture(e.pointerId);
+};
+el.onpointermove = e => {
+  if(!drag||e.pointerId!==drag.id) return;
+  if(drag.thing){
+    if(!drag.off || Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6) return;
+    aim(e); const p=ray.ray.intersectPlane(drag.plane,new THREE.Vector3());
+    if(p){ const x=p.x+drag.off.x, z=p.z+drag.off.z, far=Math.hypot(x,z), max=VENUES[$('venue').value].radius*.6, k=far>max?max/far:1; drag.thing.x=x*k; drag.thing.z=z*k; move(drag.thing); drag.moved=true; }
+  } else if(!live){ const g=+$('gain').value; head.yaw=drag.yaw-(e.clientX-drag.x)/innerWidth*4/g; head.pitch=drag.pitch+(e.clientY-drag.y)/innerHeight*2/g; }
+};
+el.onpointerup = el.onpointercancel = e => { if(drag&&e.pointerId===drag.id){ if(drag.moved) save(); drag=null; } };
 
-let landmarker, live=false, zero=null, raw=null, last=-1, seenAt=0;
+let landmarker, live=false, zero=null, raw=null, last=-1, seenAt=0, lost=false;
 const within=(p,sec,what)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error(what+' took too long. Check your internet and try again.')),sec*1000))]);
 const v=$('cam');
-$('center').onclick = () => { zero=raw&&{...raw}; head.yaw=head.pitch=head.x=head.z=0; };
+$('center').onclick = () => { zero=raw&&{...raw}; head.yaw=head.pitch=head.x=head.y=head.z=0; stepped.set(0,0,0); };
 $('track').onclick = async () => {
   if(v.srcObject) return;
   sound(); $('track').disabled=true; let stream;
   try{
     say('Asking for the camera…');
-    stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});
+    stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false});
     v.srcObject=stream; v.classList.remove('off'); say('Camera allowed. Starting the picture…');
     await within(v.play(),10,'The camera picture');
     say('Loading the head tracker… this can take a moment.');
@@ -229,13 +353,17 @@ function follow(t){
   if(v.paused && !document.hidden) v.play().catch(()=>{});
   if(v.currentTime===last){ return; } last=v.currentTime;
   const r=landmarker.detectForVideo(v,t);
-  if(!r.faceLandmarks.length){ if(t-seenAt>3000) say('Can’t see your face. Look at the camera, with light on your face.'); return; }
-  if(t-seenAt>3000) say('Head tracking is on.'); seenAt=t;
+  // when your face is lost, you stay where you were last seen
+  if(!r.faceLandmarks.length){ if(t-seenAt>2000){ lost=true; say('Can’t see your face. Come a little closer or add light.'); } return; }
+  if(lost){ lost=false; say('Head tracking is on.'); } seenAt=t;
   const p=r.faceLandmarks[0], m=r.facialTransformationMatrixes[0].data;
-  const yaw=Math.atan2(-m[8],m[10]), pitch=Math.atan2(m[9],m[10]), vw=v.videoWidth, f=vw/2/Math.tan(Math.PI/6);
-  const a=p[468], b=p[473], dist=f*6.3/(Math.hypot((a.x-b.x)*vw,(a.y-b.y)*v.videoHeight)/Math.max(.5,Math.cos(yaw)));
-  raw={yaw,pitch,dist,x:(.5-(a.x+b.x)/2)*vw/f*dist}; zero ||= {...raw};
-  head.yaw=yaw-zero.yaw; head.pitch=pitch-zero.pitch; head.x=(raw.x-zero.x)*.03; head.z=(dist-zero.dist)*.03;
+  const yaw=Math.atan2(-m[8],m[10]), pitch=Math.atan2(m[9],m[10]), vw=v.videoWidth, vh=v.videoHeight, f=vw/2/Math.tan(Math.PI/6);
+  const a=p[468], b=p[473], dist=f*6.3/(Math.hypot((a.x-b.x)*vw,(a.y-b.y)*vh)/Math.max(.5,Math.cos(yaw)));
+  raw={yaw,pitch,dist,x:(.5-(a.x+b.x)/2)*vw/f*dist,y:(.5-(a.y+b.y)/2)*vh/f*dist}; zero ||= {...raw};
+  head.yaw=yaw-zero.yaw; head.pitch=pitch-zero.pitch;
+  // centimetres in the real world to metres in the hall
+  const s=+$('stride').value/100;
+  head.x=(raw.x-zero.x)*s; head.z=(dist-zero.dist)*s; head.y=Math.max(-.7,Math.min(.7,(raw.y-zero.y)*s*.5));
 }
 // camera picture: drag to move, double-tap to resize
 { const sizes=[132,220,96]; let grab=null, lastTap=0, size=0;
@@ -246,37 +374,41 @@ function follow(t){
   v.onpointerup=v.onpointercancel=()=>grab=null;
 }
 
-const resize=()=>{ renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); };
-addEventListener('resize',resize); resize(); buildScene();
+const resize=()=>{ renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  document.documentElement.style.setProperty('--above',$('bottom').offsetHeight+18+'px'); document.documentElement.style.setProperty('--below',$('top').offsetHeight+14+'px'); };
+addEventListener('resize',resize); layout(); loadRoom(); resize();
 const samples=new Uint8Array(1024), view=new THREE.Vector3();
 let prev=0, tracked=0;
 renderer.setAnimationLoop(t=>{
   const dt=Math.min(.1,(t-prev)/1000); prev=t;
-  if(live && t-tracked>60){ tracked=t; try{ follow(performance.now()); }catch(err){ console.error(err); live=false; say('Head tracking stopped. Reload the page to try again.'); } }
-  const k=1-Math.exp(-dt*10); for(const key in now) now[key]+=(head[key]-now[key])*k;
-  // what you see and what you hear use the same head direction
-  const g=+$('gain').value, yaw=Math.max(-Math.PI,Math.min(Math.PI,now.yaw*g)), pitch=Math.max(-1.3,Math.min(1.3,now.pitch*g));
-  camera.position.set(now.x,1.2,now.z); camera.rotation.set(pitch,-yaw,0); camera.updateMatrixWorld();
+  if(live && t-tracked>45){ tracked=t; try{ follow(performance.now()); }catch(err){ console.error(err); live=false; say('Head tracking stopped. Reload the page to try again.'); } }
+  // steady when you hold still, quick when you move
+  for(const key in now){ const d=head[key]-now[key], speed=key==='yaw'||key==='pitch'?Math.abs(d)*40:Math.abs(d)*8; now[key]+=d*(1-Math.exp(-dt*(2.5+Math.min(12,speed)))); }
+  const g=+$('gain').value, yaw=Math.max(-Math.PI,Math.min(Math.PI,now.yaw*g)), pitch=Math.max(-1.2,Math.min(1.2,now.pitch*g));
+  const fwd=(walking.has('f')?1:0)-(walking.has('b')?1:0), right=(walking.has('r')?1:0)-(walking.has('l')?1:0);
+  stepped.x+=(Math.sin(yaw)*fwd+Math.cos(yaw)*right)*dt*2.2; stepped.z+=(-Math.cos(yaw)*fwd+Math.sin(yaw)*right)*dt*2.2;
+  const max=VENUES[$('venue').value].radius*.55, far=Math.hypot(stepped.x,stepped.z); if(far>max) stepped.multiplyScalar(max/far);
+  let px=now.x+stepped.x, pz=now.z+stepped.z; const out=Math.hypot(px,pz); if(out>max){ px*=max/out; pz*=max/out; }
+  camera.position.set(px,EYE+now.y,pz); camera.rotation.set(pitch,-yaw,0); camera.updateMatrixWorld();
   if(N){
-    const l=ctx.listener, c=Math.cos(pitch), fx=Math.sin(yaw)*c, fy=Math.sin(pitch), fz=-Math.cos(yaw)*c;
-    if(l.forwardX){ l.forwardX.value=fx; l.forwardY.value=fy; l.forwardZ.value=fz; l.upX.value=0; l.upY.value=1; l.upZ.value=0; l.positionX.value=now.x; l.positionY.value=1.2; l.positionZ.value=now.z; }
-    else { l.setOrientation(fx,fy,fz,0,1,0); l.setPosition(now.x,1.2,now.z); }
+    // your ears are where the camera is
+    const l=ctx.listener, c=Math.cos(pitch), fx=Math.sin(yaw)*c, fy=Math.sin(pitch), fz=-Math.cos(yaw)*c, ux=-Math.sin(yaw)*Math.sin(pitch), uy=Math.cos(pitch), uz=Math.cos(yaw)*Math.sin(pitch);
+    if(l.forwardX){ l.forwardX.value=fx; l.forwardY.value=fy; l.forwardZ.value=fz; l.upX.value=ux; l.upY.value=uy; l.upZ.value=uz; l.positionX.value=px; l.positionY.value=EYE+now.y; l.positionZ.value=pz; }
+    else { l.setOrientation(fx,fy,fz,ux,uy,uz); l.setPosition(px,EYE+now.y,pz); }
   }
   let level=0;
   if(N && !audio.paused){ N.meter.getByteTimeDomainData(samples); let s=0; for(const x of samples) s+=((x-128)/128)**2; level=Math.min(1,Math.sqrt(s/samples.length)*3); }
-  things.forEach(th=>{
-    th.cones.forEach(c=>c.scale.y=.35+level*1.2);
-    th.rings.forEach(r=>{ const p=(t/900+r.userData.phase)%1; r.scale.setScalar((th.kind==='array'?2:th.kind==='sub'?1:.65)*(1+p*1.6)); r.material.opacity=level*(1-p)*.7; });
-    // an arrow at the edge of the screen for speakers you can't see
-    view.copy(th.pos).applyMatrix4(camera.matrixWorldInverse);
-    const half=Math.tan(35*Math.PI/180)*camera.aspect, off=view.z>0 || Math.abs(view.x/-view.z)>half;
-    th.way.hidden=!off || th.kind==='sub' || document.body.classList.contains('clean');
-    if(!th.way.hidden){ const right=view.x>0; th.way.textContent=right?th.name+' ▶':'◀ '+th.name;
-      th.way.style.left=right?'auto':'8px'; th.way.style.right=right?'8px':'auto';
-      const same=things.filter(o=>!o.way.hidden && (o.way.style.right==='8px')===right).indexOf(th);
-      th.way.style.top=(innerHeight*.36+Math.max(0,same)*42)+'px'; }
-  });
-  if(ball) ball.rotation.y+=dt*.6;
+  let shown=[0,0];
+  for(const th of things){
+    th.cones.forEach(c=>c.scale.setScalar(1+level*.06));
+    th.rings.forEach(r=>{ const p=(t/900+r.userData.phase)%1; r.scale.setScalar((th.kind==='array'?1.6:.7)*(1+p*1.8)); r.material.opacity=level*(1-p)*.6; });
+    view.set(th.x,th.y+th.ear,th.z).applyMatrix4(camera.matrixWorldInverse);
+    const half=Math.tan(camera.fov/2*Math.PI/180)*camera.aspect, off=view.z>0 || Math.abs(view.x/-view.z)>half;
+    th.way.hidden=!off || th.kind==='sub' || th.kind==='keys' || document.body.classList.contains('clean');
+    if(!th.way.hidden){ const r=view.x>0?1:0, n=shown[r]++; th.way.hidden=n>3; th.way.textContent=r?NAMES[th.kind]+' ▶':'◀ '+NAMES[th.kind];
+      th.way.style.left=r?'auto':'8px'; th.way.style.right=r?'8px':'auto'; th.way.style.top=(innerHeight*.3+n*40)+'px'; }
+  }
+  if(selected) marker.position.set(selected.x,.02,selected.z);
   renderer.render(scene,camera);
 });
 </script>
