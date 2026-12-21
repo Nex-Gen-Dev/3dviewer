@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Air Drums</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="theme.css">
+<style>
+  #stage{position:fixed;inset:0;width:100%;height:100%}
+  .bar{position:fixed;display:flex;flex-wrap:wrap;gap:8px;align-items:center;z-index:2}
+  #top{top:12px;left:12px;right:12px;padding:8px 10px} #bottom{bottom:12px;left:12px;right:12px;padding:10px 14px;border-radius:16px}
+  #top b{font-size:20px;font-weight:600;margin:0 auto 0 4px}
+  #status{color:var(--text-2);margin-right:6px}
+  label.s{display:flex;align-items:center;gap:8px;margin-right:6px} label.s input{width:100px}
+  .file{font-weight:500;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:10px 13px;min-height:44px;line-height:22px;cursor:pointer}
+  button.on{border-color:var(--amber);color:var(--amber-hi)}
+  #show{position:fixed;right:12px;bottom:12px;display:none;z-index:3}
+  body.clean .bar{display:none} body.clean #show{display:block}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Your camera with the drum kit on top"></canvas>
+<div id="top" class="bar float"><button id="home">‹ Home</button><b>Air Drums</b><span id="status">Tap a drum to try the sounds, or start the camera.</span>
+  <button id="start" class="primary">● Start camera</button><button id="refit">Fit kit to me</button></div>
+<div id="bottom" class="bar float">
+  <label class="s">Volume <input id="vol" type="range" min="0" max="100" value="85"></label>
+  <label class="s">Sensitivity <input id="sens" type="range" min="1" max="9" value="5"></label>
+  <label class="s">Stick length <input id="stick" type="range" min="0" max="20" value="9"></label>
+  <label class="s">Kit size <input id="size" type="range" min="70" max="140" value="100"></label>
+  <label class="s">Kit height <input id="lift" type="range" min="-50" max="50" value="0"></label>
+  <button id="tape">Track coloured tips</button>
+  <button id="song"><em class="a">★</em>Play along: Hood</button><label class="file">Play along: my music<input id="file" type="file" accept="audio/*" hidden></label><button id="stop" hidden>Stop music</button>
+  <button id="hide">Hide menus</button>
+</div>
+<button id="show" class="float">Show menus</button>
+<video id="cam" playsinline muted hidden></video>
+<audio id="music" loop></audio>
+<script src="camera.js"></script>
+<script src="theme.js"></script>
+<script src="drums.js"></script>
+</body>
+</html>
