@@ -42,23 +42,30 @@ function play(name, power=.8){
   const s=ctx.createBufferSource(), v=ctx.createGain(); s.buffer=sounds[name]; v.gain.value=.25+.75*Math.min(1,power); s.connect(v).connect(master); s.start();
 }
 
-// ---------- The kit. x and y are in shoulder widths from your hips, y going up ----------
+// ---------- The kit. x and y are in shoulder widths from the middle of your shoulders, y going up ----------
 const KIT=[
-  ['crash','Crash',-1.35,1.55,.52,'crash'], ['hat','Hi-hat',-1.5,.55,.42,'hat'], ['snare','Snare',-.62,.12,.42,'snare'],
-  ['tom1','High tom',-.42,.86,.36,'tom1'], ['tom2','Mid tom',.42,.86,.36,'tom2'], ['floor','Floor tom',.95,.08,.46,'floor'], ['ride','Ride',1.45,.88,.55,'ride'],
-  ['kick','Kick: right foot',0,-1.25,.55,'kick'],
+  ['crash','Crash',-1.2,.2,.46,'crash'], ['hat','Hi-hat',-1.3,-.7,.4,'hat'], ['snare','Snare',-.55,-1.2,.42,'snare'],
+  ['tom1','High tom',-.4,-.5,.35,'tom1'], ['tom2','Mid tom',.4,-.5,.35,'tom2'], ['floor','Floor tom',.75,-1.3,.45,'floor'], ['ride','Ride',1.27,-.5,.46,'ride'],
+  ['kick','Kick: right knee',0,-2.1,.45,'kick'],
 ];
 const kit=KIT.map(([id,name,x,y,r,sound])=>({id,name,x,y,r,sound,flash:0}));
-let fit=null;          // where your hips are and how wide your shoulders are, in camera pixels
+let fit=null, locked=false;          // where your shoulders are and how wide they are, in camera pixels
 const frameSize=()=>video.videoWidth?[video.videoWidth,video.videoHeight]:[1280,960];
-const defaultFit=()=>{ const [w,h]=frameSize(), u=Math.min(w/4.6,h/5.2); return {x:w/2,y:h*.6,u}; };
+const defaultFit=()=>{ const [w,h]=frameSize(), u=Math.min(w/4.4,h/4.6); return {x:w/2,y:h*.18,u}; };
+// however close you sit, the whole kit is kept on the screen
+function inside(f){
+  const [w,h]=frameSize(), u=Math.min(f.u,w/3.6,h/2.6);
+  return {u, x:Math.max(u*1.75,Math.min(w-u*1.8,f.x)), y:Math.max(u*.6,Math.min(h-u*1.65,f.y))};
+}
 function padAt(p){
-  const f=fit||defaultFit(), u=f.u*$('size').value/100;
-  return {x:f.x+p.x*u, y:f.y-(p.y+$('lift').value/100)*u, rx:p.r*u, ry:p.r*u*(p.id==='kick'?.8:.34)};
+  const f=inside(fit||defaultFit()), u=f.u*$('size').value/100;
+  let y=f.y-(p.y+$('lift').value/100)*u;
+  if(p.id==='kick') y=Math.min(y,frameSize()[1]-p.r*u*1.5);
+  return {x:f.x+p.x*u, y, rx:p.r*u, ry:p.r*u*(p.id==='kick'?.8:.34)};
 }
 
 // ---------- Following your body ----------
-let landmarker, live=false, lastTime=-1, body=null, seen=0, countdown=0;
+let landmarker, live=false, lastTime=-1, body=null, still=null, away=0;
 const state={L:{},R:{},footL:{},footR:{}};
 let tapeColor=null, picking=false;
 const small=document.createElement('canvas'), sg=small.getContext('2d',{willReadFrequently:true});
@@ -79,7 +86,7 @@ function hand(s, pts, side, now, pixels, k){
   const wr=pts[w], el=pts[e], mid={x:(pts[pinky].x+pts[index].x)/2,y:(pts[pinky].y+pts[index].y)/2};
   const norm=(x,y)=>{ const l=Math.hypot(x,y)||1; return [x/l,y/l]; };
   const arm=norm(wr.x-el.x,wr.y-el.y), grip=norm(mid.x-wr.x,mid.y-wr.y), dir=norm(arm[0]*.65+grip[0]*.35,arm[1]*.65+grip[1]*.35);
-  const len=body.u*$('stick').value/12;
+  const len=inside(fit).u*$('stick').value/12;
   let tip={x:wr.x+dir[0]*len,y:wr.y+dir[1]*len};
   if(tapeColor!==null && pixels) tip=findTip(pixels,k,wr,Math.max(len*1.8,body.u))||tip;
   if(s.tip) tip={x:s.tip.x+(tip.x-s.tip.x)*.75,y:s.tip.y+(tip.y-s.tip.y)*.75};
@@ -100,43 +107,63 @@ function strike(from,to,speed){
   if(!hit) hit=pads.filter(a=>from.y<a.y&&to.y>a.y&&Math.abs(from.x+(to.x-from.x)*(a.y-from.y)/(to.y-from.y)-a.x)<a.rx*1.1).sort((a,b)=>b.y-a.y)[0];
   if(hit) play(hit.p.id==='hat' && state.footL.up ? 'open' : hit.p.sound, speed/9);
 }
-// a foot (or the knee above it) going up and coming down again is one kick
+// a knee (or a foot) going up and coming down again is one kick
 function foot(s, pts, side, now){
-  const [knee,ankle,toe]=side==='L'?[25,27,31]:[26,28,32];
-  if(pts[ankle].v<.4||pts[toe].v<.4){ s.up=false; s.floor=null; return; }
+  const [knee,toe]=side==='L'?[25,31]:[26,32];
+  if(pts[knee].v<.3||!pts[knee].near){ s.up=false; s.floor=null; return; }
   const dt=Math.min(.2,(now-(s.t||now))/1000); s.t=now;
-  const shin=Math.max(body.u*.6,Math.hypot(pts[ankle].x-pts[knee].x,pts[ankle].y-pts[knee].y));
-  const lift=(name,y)=>{ s.floor||={}; s.floor[name]=Math.max(y,(s.floor[name]??y)-shin*.05*dt); return (s.floor[name]-y)/shin; };
-  const up=Math.max(lift('toe',pts[toe].y),lift('knee',pts[knee].y)*1.3), need=.2-$('sens').value*.018;
+  const lift=(name,y)=>{ s.floor||={}; s.floor[name]=Math.max(y,(s.floor[name]??y)-body.u*.06*dt); return (s.floor[name]-y)/body.u; };
+  let up=lift('knee',pts[knee].y); if(pts[toe].v>.6&&pts[toe].near) up=Math.max(up,lift('toe',pts[toe].y));
+  const need=.145-$('sens').value*.015;
   if(!s.up && up>need){ s.up=true; s.peak=up; }
   else if(s.up){
     s.peak=Math.max(s.peak,up);
-    if(up<s.peak*.45){ s.up=false; if(now-(s.hit||0)>110){ s.hit=now; play(side==='R'?'kick':'pedal',s.peak*4); } }
+    if(up<s.peak*.45){ s.up=false; if(now-(s.hit||0)>110){ s.hit=now; play(side==='R'?'kick':'pedal',.4+s.peak*3); } }
   }
 }
 
-const NEEDED={'head':[0],'hands':[15,16],'knees':[25,26],'feet':[27,28]};
+// ---------- The kit follows you, then locks ----------
+function chime(){ const t=ctx.currentTime; [880,1320].forEach((f,i)=>{ const o=ctx.createOscillator(), v=ctx.createGain(); o.frequency.value=f; v.gain.setValueAtTime(.3,t+i*.14); v.gain.exponentialRampToValueAtTime(.001,t+i*.14+.25); o.connect(v).connect(ctx.destination); o.start(t+i*.14); o.stop(t+i*.14+.3); }); }
+function setLock(on){
+  locked=on; away=0; still=null; $('lock').textContent=on?'Unlock kit':'Lock kit here';
+  if(on){ document.body.classList.add('clean'); chime(); } else document.body.classList.remove('clean');
+}
+function place(now){
+  const t={x:body.x,y:body.y,u:body.u};
+  if(locked){
+    // if you get up and move somewhere else, the kit comes with you again
+    const moved=Math.hypot(t.x-fit.x,t.y-fit.y)>fit.u*.9 || Math.abs(t.u/fit.u-1)>.4;
+    if(!moved) away=0; else if(!(away||=now)) away=now; else if(now-away>2500) setLock(false);
+    return;
+  }
+  fit=fit?{x:fit.x+(t.x-fit.x)*.3,y:fit.y+(t.y-fit.y)*.3,u:fit.u+(t.u-fit.u)*.15}:t;
+  if(!still || Math.hypot(t.x-still.x,t.y-still.y)>t.u*.18 || Math.abs(t.u/still.u-1)>.14) still={...t,since:now};
+  else if(now-still.since>3500) setLock(true);
+}
+// your first hit after settling down locks the kit where it is
+const settled=now=>!locked && still && now-still.since>700;
+
 function follow(now){
   if(video.paused && !document.hidden) video.play().catch(()=>{});
   if(video.currentTime===lastTime) return; lastTime=video.currentTime;
   const r=landmarker.detectForVideo(video,now), l=r.landmarks[0];
-  if(!l){ body=null; seen=0; say('I can’t see you. Step back so your whole body is in the picture.'); return; }
+  if(!l){ body=null; still=null; say('I can’t see you. Sit where your face shows.'); return; }
   const [vw,vh]=frameSize();
-  const pts=l.map(p=>({x:(1-p.x)*vw,y:p.y*vh,v:p.visibility??1,in:p.x>0&&p.x<1&&p.y>0&&p.y<1}));
-  const wide=Math.hypot(pts[11].x-pts[12].x,pts[11].y-pts[12].y), torso=Math.abs((pts[23].y+pts[24].y-pts[11].y-pts[12].y)/2);
-  body={pts,u:Math.max(wide,torso*.62,20),x:(pts[23].x+pts[24].x)/2,y:(pts[23].y+pts[24].y)/2};
-  const missing=Object.keys(NEEDED).filter(k=>NEEDED[k].some(i=>pts[i].v<.5||!pts[i].in));
-  if(!fit){
-    // wait until all of you is in view, then count down and put the kit around you
-    if(missing.length){ seen=0; say('Step back until I can see your '+missing.join(' and ')+'.'); }
-    else { seen||=now; countdown=Math.ceil(3-(now-seen)/1000); say('Hold still… '+Math.max(1,countdown)); if(countdown<=0) calibrate(); }
-  } else say(missing.length?'Playing. I can’t see your '+missing.join(' or ')+' well.':'Playing. Strike down on a drum; tap your right foot for the kick.');
+  const pts=l.map(p=>({x:(1-p.x)*vw,y:p.y*vh,v:p.visibility??1,near:p.x>-.05&&p.x<1.05&&p.y>-.05&&p.y<1.08}));
+  const gap=(a,b)=>Math.hypot(pts[a].x-pts[b].x,pts[a].y-pts[b].y);
+  const shoulders=pts[11].v>.4&&pts[12].v>.4, face=Math.max(gap(7,8)*2.3,gap(2,5)*5.5);
+  const u=Math.max(shoulders?gap(11,12):0,face,30);
+  body={pts,u,x:shoulders?(pts[11].x+pts[12].x)/2:pts[0].x, y:shoulders?(pts[11].y+pts[12].y)/2:pts[0].y+u*.75};
+  place(now);
+  const knees=pts[26].v>.3&&pts[26].near;
+  say(locked ? (knees?'Locked. Hit the drums.':'Locked. Tilt the tablet so your knees show for the kick.') : (knees?'Following you. Hit a drum or hold still to lock.':'Following you. I can’t see your knees yet.'));
   let pixels=null, k=1;
   if(tapeColor!==null){ small.width=320; small.height=Math.round(320*vh/vw); sg.drawImage(video,0,0,small.width,small.height); pixels=sg.getImageData(0,0,small.width,small.height).data; k=320/vw; }
-  if(fit){ hand(state.L,pts,'L',now,pixels,k); hand(state.R,pts,'R',now,pixels,k); foot(state.footL,pts,'L',now); foot(state.footR,pts,'R',now); }
+  const before=hits.length, last=hits.at(-1);
+  hand(state.L,pts,'L',now,pixels,k); hand(state.R,pts,'R',now,pixels,k); foot(state.footL,pts,'L',now); foot(state.footR,pts,'R',now);
+  if((hits.length>before||hits.at(-1)!==last) && settled(now)) setLock(true);
 }
-function calibrate(){ fit={x:body.x,y:body.y,u:body.u}; seen=0; for(const s of Object.values(state)) for(const k in s) delete s[k]; }
-$('refit').onclick = () => { if(!live) return say('Start the camera first.'); fit=null; seen=0; };
+$('lock').onclick = () => { if(!live||!body) return say('Start the camera first.'); setLock(!locked); };
 
 const within=(p,sec,what)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error(what+' took too long. Check your internet and try again.')),sec*1000))]);
 $('start').onclick = async () => {
@@ -152,7 +179,7 @@ $('start').onclick = async () => {
       const make=delegate=>PoseLandmarker.createFromOptions(files,{baseOptions:{delegate,modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:1});
       return make('GPU').catch(()=>make('CPU'));
     })(),60,'Loading the body tracker');
-    live=true; fit=null; navigator.wakeLock?.request('screen').catch(()=>{});
+    live=true; fit=null; setLock(false); navigator.wakeLock?.request('screen').catch(()=>{});
     stream.getVideoTracks()[0].onended=()=>{ live=false; body=null; video.srcObject=null; $('start').disabled=false; say('The camera was turned off. Tap Start camera again.'); };
   }catch(err){
     say('Camera could not start: '+(err.name==='NotAllowedError'?'permission was blocked.':err.message));
@@ -162,13 +189,6 @@ $('start').onclick = async () => {
 
 // ---------- Drawing ----------
 let view={s:1,x:0,y:0};
-function outline(vw,vh){          // where to stand before the camera sees you
-  const f=defaultFit(), u=f.u; g.save(); g.strokeStyle='rgba(246,192,124,.55)'; g.lineWidth=u*.07; g.lineCap='round'; g.lineJoin='round'; g.setLineDash([u*.16,u*.14]);
-  g.beginPath(); g.arc(f.x,f.y-u*1.95,u*.34,0,7);
-  g.moveTo(f.x-u*.75,f.y-u*.45); g.lineTo(f.x-u*.5,f.y-u*1.4); g.lineTo(f.x+u*.5,f.y-u*1.4); g.lineTo(f.x+u*.75,f.y-u*.45);
-  g.moveTo(f.x,f.y-u*1.4); g.lineTo(f.x,f.y); for(const s of [-1,1]){ g.moveTo(f.x,f.y); g.lineTo(f.x+s*u*.62,f.y+u*.55); g.lineTo(f.x+s*u*.62,f.y+u*1.55); g.lineTo(f.x+s*u*.95,f.y+u*1.6); }
-  g.stroke(); g.restore();
-}
 function drum(p,now){
   const a=padAt(p), glow=Math.max(0,1-(now-p.flash)/220), cymbal=['hat','crash','ride'].includes(p.id);
   g.save(); g.translate(a.x,a.y); g.shadowColor=`rgba(246,192,124,${glow})`; g.shadowBlur=40*glow;
@@ -204,16 +224,16 @@ function draw(now){
   g.translate(view.x,view.y); g.scale(s,s);
   if(live){ g.save(); g.translate(vw,0); g.scale(-1,1); g.drawImage(video,0,0,vw,vh); g.restore(); }
   else { const bg=g.createRadialGradient(vw/2,vh*.55,50,vw/2,vh*.55,vw*.6); bg.addColorStop(0,'#3a2a1c'); bg.addColorStop(1,'#171310'); g.fillStyle=bg; g.fillRect(0,0,vw,vh); }
-  if(!fit) outline(vw,vh);
   // kick behind, then the far drums, then the near ones
   [...kit].sort((a,b)=>(a.id==='kick'?-1:b.id==='kick'?1:b.y-a.y)).forEach(p=>drum(p,now));
-  if(live && fit) for(const h of [state.L,state.R]) if(h.tip){
-    g.lineCap='round'; g.strokeStyle='#f6d9a8'; g.lineWidth=body.u*.05; g.beginPath(); g.moveTo(h.wrist.x,h.wrist.y); g.lineTo(h.tip.x,h.tip.y); g.stroke();
-    g.fillStyle='#fff6e6'; g.beginPath(); g.arc(h.tip.x,h.tip.y,body.u*.06,0,7); g.fill();
+  if(live && fit && body) for(const h of [state.L,state.R]) if(h.tip){
+    g.lineCap='round'; g.strokeStyle='#f6d9a8'; g.lineWidth=inside(fit).u*.05; g.beginPath(); g.moveTo(h.wrist.x,h.wrist.y); g.lineTo(h.tip.x,h.tip.y); g.stroke();
+    g.fillStyle='#fff6e6'; g.beginPath(); g.arc(h.tip.x,h.tip.y,inside(fit).u*.07,0,7); g.fill();
   }
-  if(live && !fit && countdown>0 && seen){ g.fillStyle='#f6c07c'; g.font=`600 ${vh*.3}px Inter,sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText(countdown,vw/2,vh*.4); g.textBaseline='alphabetic'; }
-  if(!live){ g.fillStyle='#c9bba9'; g.textAlign='center'; g.font=`500 ${vh*.028}px Inter,sans-serif`;
-    g.fillText('Stand the tablet at waist height, step back 2 to 3 metres, and hold two pencils.',vw/2,vh*.06); }
+  // large writing you can read from your chair
+  const big=(text,y,size,color='#f3ece3')=>{ g.font=`600 ${size}px Inter,sans-serif`; size*=Math.min(1,vw*.94/g.measureText(text).width); g.font=`600 ${size}px Inter,sans-serif`; g.textAlign='center'; g.shadowColor='#000'; g.shadowBlur=10; g.fillStyle=color; g.fillText(text,vw/2,y); g.shadowBlur=0; };
+  if(!live){ big('1. Put the tablet on the floor, leaning back a little',vh*.84,vh*.04,'#f6c07c'); big('2. Sit about 1.5 metres away, so your face and knees show',vh*.9,vh*.04); big('3. Hold two pencils. The kit follows you and locks on.',vh*.96,vh*.04); }
+  else if(!locked) big(body?'Following you…':'Show me your face',vh*.93,vh*.08,'#f6c07c');
   requestAnimationFrame(draw);
 }
 
