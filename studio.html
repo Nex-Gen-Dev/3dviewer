@@ -4,62 +4,89 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Studio</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
+  :root{--bg:#14100d;--panel:#211a15;--panel-2:#2a211a;--panel-3:#171310;--border:#3a2e24;--line:#4a3a2c;--text:#f3ece3;--text-2:#c9bba9;--text-3:#8d7d6b;--amber:#e8a558;--amber-hi:#f6c07c;--amber-deep:#b97a35;--glow:rgba(232,165,88,.35)}
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:#000;color:#eee;font:15px/1.4 "Segoe UI",system-ui,sans-serif}
-  #app{display:flex;flex-direction:column;height:100%}
-  header,footer{display:flex;gap:8px;align-items:center;padding:6px 10px;background:#1c1c1c;border-bottom:1px solid #444}
-  footer{border-bottom:0;border-top:1px solid #444}
-  header b{margin-right:auto}
-  button,select,input[type=text],.file{font:inherit;color:#eee;background:#2d2d2d;border:1px solid #6a6a6a;border-radius:2px;padding:6px 12px;min-height:36px;cursor:pointer}
-  button:active,button.on{background:#eee;color:#000}
-  a{color:#fff}
-  main{flex:1;display:grid;grid-template-columns:260px 1fr 260px;grid-template-rows:minmax(0,1fr) auto;gap:6px;padding:6px;min-height:0}
-  section{border:1px solid #444;background:#121212;overflow:auto;min-height:0}
-  h2{margin:0;font-size:14px;font-weight:600;background:#262626;border-bottom:1px solid #444;padding:5px 10px}
-  .body{padding:8px 10px}
-  .body>*{width:100%;margin:0 0 8px}
-  small{color:#aaa;display:block}
-  .file{display:block;text-align:center}
-  #list button{display:block;width:100%;text-align:left;border:0;background:none;min-height:30px;padding:4px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  #list button.on{background:#eee;color:#000}
-  #stagebox{display:flex;flex-direction:column}
-  #stage{flex:1;width:100%;min-height:200px;touch-action:none;display:block}
+  html,body{margin:0;height:100%;background:linear-gradient(180deg,#1d1712,var(--bg) 220px) var(--bg);color:var(--text);font:14px/1.35 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+  #app{display:flex;flex-direction:column;height:100%;padding:0 8px 6px;gap:8px}
+  svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none}
+  svg.solid{fill:currentColor}
+  button,select,input[type=text],.file{font:500 14px/1.2 Inter,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:linear-gradient(180deg,#2b231d,#211b17);border:1px solid var(--border);border-radius:10px;padding:8px 13px;min-height:40px;cursor:pointer}
+  input[type=text],select{background:var(--panel-3)}
+  input::placeholder{color:var(--text-3)}
+  select{appearance:none;-webkit-appearance:none;padding-right:34px;background:var(--panel-3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23c9bba9' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center}
+  button:active{transform:translateY(1px)}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 -8px;padding:14px 10px;border-bottom:1px solid var(--line);border-radius:0 0 16px 16px;box-shadow:0 6px 18px -8px var(--glow)}
+  header button{border-radius:999px;display:flex;align-items:center;gap:8px}
+  header b{display:flex;align-items:center;gap:10px;font-weight:500;font-size:23px;margin:0 auto 0 8px}
+  header b svg{width:26px;height:26px;color:var(--amber);padding-left:0}
+  header b:before{content:"";width:3px;height:22px;border-radius:2px;background:var(--amber);box-shadow:0 0 8px var(--amber)}
+  #status{color:var(--text-2);margin-right:10px}
+  #track{background:linear-gradient(180deg,#ffd9a6,var(--amber));color:#2a1a0c;font-weight:600;border-color:var(--amber-hi);box-shadow:0 0 18px var(--glow);padding:8px 18px}
+  #track i{width:9px;height:9px;border-radius:50%;background:#4a2f16}
+  #track.live i{background:#3f7d2a;box-shadow:0 0 6px #9db98a}
+  #track:disabled{cursor:default}
+  main{flex:1;display:grid;grid-template-columns:247px minmax(0,1fr) 247px;grid-template-rows:minmax(0,1fr) auto;gap:8px;min-height:0}
+  section{background:linear-gradient(180deg,#241d17,#1d1713);border:1px solid var(--border);border-radius:14px;box-shadow:inset 0 1px 0 rgba(246,192,124,.14),0 6px 16px rgba(0,0,0,.35);overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+  h2{margin:0;font-size:16px;font-weight:500;display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 11px;min-height:46px;border-bottom:1px solid var(--border)}
+  h2 button{min-height:28px;width:28px;height:28px;padding:0;border-radius:8px;flex:none}
+  .body{padding:10px 11px}
+  .body>*{display:block;width:100%;margin:0 0 13px}
+  .body label{color:var(--text-2)}
+  .body label select{margin-top:6px;color:var(--text)}
+  small{color:var(--text-3)}
+  .file{display:block;text-align:center;line-height:23px}
+  #demo{border-color:var(--amber-deep);box-shadow:0 0 12px rgba(232,165,88,.15)}
+  #demo svg{color:var(--amber);margin-right:8px;width:13px}
+  #list:empty{display:none}
+  #list button{display:block;width:100%;text-align:left;margin-bottom:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  #list button.on{border-color:var(--amber);color:var(--amber-hi)}
+  #yt:empty{display:none} #yt iframe{width:100%;aspect-ratio:16/9;border:0}
+  #stagebox{display:flex;flex-direction:column;overflow:hidden}
+  #presets{display:flex;flex-wrap:wrap;gap:8px;padding:10px 11px;border-bottom:1px solid var(--border);align-items:center;color:var(--text-2)}
+  #presets input{flex:1;min-width:120px}
+  #save{border-color:var(--amber-deep)}
+  #stage{flex:1;width:100%;min-height:180px;touch-action:none;display:block;background:var(--panel-3) radial-gradient(ellipse at 50% 55%,rgba(232,165,88,.13),transparent 62%)}
   #mixer{grid-column:1/-1}
-  header{flex-wrap:wrap}
-  #track{background:#eee;color:#000;font-weight:600}
-  #presets{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px;border-bottom:1px solid #444;align-items:center}
-  h2{display:flex;justify-content:space-between;align-items:center;gap:6px}
-  h2 button{min-height:26px;padding:0 10px}
+  #strips{display:flex;gap:7px;padding:9px 11px 11px;overflow-x:auto;align-items:stretch}
+  .strip{border:1px solid var(--border);background:linear-gradient(180deg,#201a15,#1a1512);border-radius:10px;width:82px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:9px 2px;white-space:nowrap;font-size:13px}
+  .strip output{font-size:12px;color:var(--text-2)}
+  .fader{height:116px;width:46px;margin:6px 0;display:flex;justify-content:center;background:repeating-linear-gradient(180deg,#5a4a3b 0 1px,transparent 1px 10px) center/32px 100% no-repeat}
+  .strip input{-webkit-appearance:none;appearance:none;writing-mode:vertical-lr;direction:rtl;width:5px;height:116px;margin:0;border-radius:3px;background:#0c0908;box-shadow:0 0 0 6px #1d1713,0 0 0 6px #1d1713 inset}
+  .strip input::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:31px;border-radius:7px;border:0;background:linear-gradient(180deg,var(--amber-deep),var(--amber-hi) 46%,#fff0da 49%,#5b3a1a 52%,var(--amber-hi) 56%,var(--amber-deep));box-shadow:0 0 10px var(--glow),0 3px 6px #000}
+  .strip input::-moz-range-thumb{width:17px;height:31px;border:0;border-radius:7px;background:var(--amber)}
+  #vu{border:1px solid var(--border);background:var(--panel-3);border-radius:10px;flex:1;min-width:160px;height:184px;box-shadow:inset 0 1px 0 rgba(246,192,124,.25)}
+  input.h{-webkit-appearance:none;appearance:none;height:5px;border-radius:3px;padding:0;min-height:0;margin:12px 0 4px;width:100%;background:linear-gradient(90deg,var(--amber) var(--p,0%),#3a2e24 var(--p,0%))}
+  input.h::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#f6efe4;box-shadow:0 2px 8px #000}
+  input.h::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#f6efe4}
+  footer{display:flex;gap:10px;align-items:center;padding:8px 14px;border:1px solid var(--border);border-radius:14px;background:var(--panel)}
+  footer button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px}
+  #play{min-width:104px;border-color:var(--amber-deep);font-size:15px}
+  #seek{flex:1;margin:0 8px} #time{color:var(--text-2);min-width:34px}
   section.min>:not(h2){display:none!important}
-  main>section.min:not(#mixer) h2{font-size:0;justify-content:center}
-  main>section.min h2 button{font-size:14px}
-  main.noL{grid-template-columns:48px 1fr 260px} main.noR{grid-template-columns:260px 1fr 48px} main.noL.noR{grid-template-columns:48px 1fr 48px}
+  main>section.min:not(#mixer) h2{font-size:0;justify-content:center;border:0}
+  main>section.min h2 button{font-size:16px}
+  main.noL{grid-template-columns:48px minmax(0,1fr) 247px} main.noR{grid-template-columns:247px minmax(0,1fr) 48px} main.noL.noR{grid-template-columns:48px minmax(0,1fr) 48px}
+  #cam{position:fixed;right:14px;bottom:76px;width:132px;transform:scaleX(-1);border:1px solid var(--amber-deep);border-radius:10px;z-index:10;box-shadow:0 8px 20px #000}
+  #cam.off{opacity:0;pointer-events:none;width:2px}
   #tour{position:fixed;inset:0;z-index:30;display:none}
-  #hole{position:fixed;border:3px solid #fff;box-shadow:0 0 0 200vmax rgba(0,0,0,.72)}
-  #arrow{position:fixed;font-size:44px;line-height:1;width:44px;text-align:center;animation:bob .7s ease-in-out infinite alternate}
+  #hole{position:fixed;border:2px solid var(--amber);border-radius:12px;box-shadow:0 0 0 200vmax rgba(10,7,5,.76)}
+  #arrow{position:fixed;font-size:44px;line-height:1;width:44px;text-align:center;animation:bob .7s ease-in-out infinite alternate;color:var(--amber-hi)!important}
   @keyframes bob{to{transform:translateY(8px)}}
-  #tip{position:fixed;width:min(330px,92vw);background:#eee;color:#000;padding:14px;border-radius:3px}
-  #tip button{background:#222;margin:10px 8px 0 0}
-  #strips{display:flex;gap:6px;padding:8px;overflow-x:auto;align-items:stretch}
-  .strip{border:1px solid #444;background:#1a1a1a;width:86px;flex:none;text-align:center;padding:4px}
-  .strip input{writing-mode:vertical-lr;direction:rtl;height:110px;width:36px;accent-color:#ddd}
-  .strip output{display:block;font-size:12px;color:#aaa}
-  input[type=range]{accent-color:#ddd}
-  #vu{border:1px solid #444;background:#000;flex:1;min-width:120px;height:170px}
-  #seek{flex:1}
-  #yt iframe{width:100%;aspect-ratio:16/9;border:0}
-  #cam{width:100%;transform:scaleX(-1);display:none}
-  @media (max-width:860px){main.noL,main.noR{display:block}#app{height:auto}main{display:block}section{margin-bottom:6px}#stage{height:360px;flex:none}}
+  #tip{position:fixed;width:min(330px,92vw);background:var(--panel-2);border:1px solid var(--amber-deep);padding:14px;border-radius:14px}
+  #tip button{margin:10px 8px 0 0}
+  @media (max-width:900px){main.noL,main.noR,main.noL.noR{display:block}#app{height:auto}main{display:block}section{margin-bottom:8px}#stage{height:360px;flex:none}#strips{flex-wrap:wrap}footer{position:sticky;bottom:0;z-index:5}}
 </style>
 </head>
 <body>
 <div id="app">
-<header><button id="home">◀ Home</button><b>Sound Studio</b><span id="status">Put on your earbuds, then pick a song.</span><button id="track">◉ Start head tracking</button><button id="center">Recenter</button><button id="help">? Guide</button></header>
+<header><button id="home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Home</button><b><svg viewBox="0 0 24 24"><path d="M2 12h3l2-6 3 14 3-16 3 12 2-4h4"/></svg>Sound Studio</b><span id="status">Put on your earbuds, then pick a song.</span><button id="track"><i></i>Start head tracking</button><button id="center">Recenter</button><button id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 115 2c-1.500 1-2 1.500-2 3M12 17.500v.1"/></svg>Guide</button></header>
 <main>
   <section id="music"><h2>Music</h2><div class="body">
     <label class="file">Add songs from this device<input id="files" type="file" accept="audio/*" multiple hidden></label>
-    <button id="demo">Play the demo tune</button>
+    <button id="demo"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Play the demo tune</button>
     <div id="list"></div>
     <input id="url" type="text" placeholder="Direct audio link (.mp3)">
     <button id="addurl">Add link</button>
@@ -74,20 +101,20 @@
 
   <section id="gear"><h2>Speakers</h2><div class="body">
     <label>Speaker type<select id="type" style="width:100%"></select></label>
-    <label>Angle apart <span id="angleV"></span><input id="angle" type="range" min="20" max="180" value="60" style="width:100%"></label>
-    <label>Distance <span id="distV"></span><input id="dist" type="range" min="1" max="14" step="0.1" value="2.4" style="width:100%"></label>
+    <label>Angle apart <span id="angleV"></span><input class="h" id="angle" type="range" min="20" max="180" value="60" style="width:100%"></label>
+    <label>Distance <span id="distV"></span><input class="h" id="dist" type="range" min="1" max="14" step="0.1" value="2.4" style="width:100%"></label>
     <label>Subwoofer<select id="sub" style="width:100%"></select></label>
     <label>Number of subs<select id="nsubs" style="width:100%"><option>1</option><option>2</option></select></label>
-    <label>Crossover <span id="xoverV"></span><input id="xover" type="range" min="50" max="180" value="90" style="width:100%"></label>
-        <video id="cam" playsinline muted></video>
-    <label>Or turn your head by hand<input id="turn" type="range" min="-180" max="180" value="0" style="width:100%"></label>
+    <label>Crossover <span id="xoverV"></span><input class="h" id="xover" type="range" min="50" max="180" value="90" style="width:100%"></label>
+    <label>Or turn your head by hand<input class="h" id="turn" type="range" min="-180" max="180" value="0" style="width:100%"></label>
     <small>Connect wired or Bluetooth earbuds to your device first. Bluetooth can add a short delay.</small>
   </div></section>
 
   <section id="mixer"><h2>Mixer</h2><div id="strips"><canvas id="vu"></canvas></div></section>
 </main>
-<footer><button id="prev">⏮</button><button id="play">▶ Play</button><button id="next">⏭</button><input id="seek" type="range" min="0" max="1000" value="0"><span id="time">0:00</span></footer>
+<footer><button id="prev" aria-label="Previous song"><svg class="solid" viewBox="0 0 24 24"><path d="M19 5l-11 7 11 7zM5 5v14"/></svg></button><button id="play"></button><button id="next" aria-label="Next song"><svg class="solid" viewBox="0 0 24 24"><path d="M5 5l11 7-11 7zM19 5v14"/></svg></button><input class="h" id="seek" type="range" min="0" max="1000" value="0"><span id="time">0:00</span></footer>
 </div>
+<video id="cam" class="off" playsinline muted autoplay></video>
 <audio id="audio" crossorigin="anonymous"></audio>
 <div id="tour"><div id="hole"></div><div id="arrow"></div><div id="tip"><div id="tiptext"></div><button id="tipnext">Next</button><button id="tipskip">Skip</button></div></div>
 
@@ -106,7 +133,7 @@ $('sub').value = '12 inch, punchy';
 const FADERS = [['vol','Master',0,100,70,'%'],['bass','Bass',-12,12,0,' dB'],['mid','Mid',-12,12,0,' dB'],['treble','Treble',-12,12,0,' dB'],['sublevel','Subs',0,100,60,'%'],['room','Room echo',0,100,15,'%'],['speed','Speed',50,150,100,'%'],['size','Hall size',3,60,18,'']];
 for(const [id,name,min,max,v] of FADERS){
   const d = document.createElement('div'); d.className='strip';
-  d.innerHTML = `${name}<br><input id="${id}" type="range" min="${min}" max="${max}" value="${v}" aria-label="${name}"><output id="${id}V"></output>`;
+  d.innerHTML = `<span>${name}</span><div class="fader"><input id="${id}" type="range" min="${min}" max="${max}" value="${v}" aria-label="${name}"></div><output id="${id}V"></output>`;
   $('strips').insertBefore(d,$('vu'));
 }
 
@@ -156,7 +183,10 @@ function echo(){
   N.conv.buffer = ir;
 }
 const set = (p,v) => p.setTargetAtTime(v,ctx.currentTime,.04);
+const paint = () => document.querySelectorAll('input.h').forEach(e => e.style.setProperty('--p', (e.value-e.min)/(e.max-e.min)*100+'%'));
+document.addEventListener('input',paint);
 function update(){
+  paint();
   for(const [id,,,,,unit] of FADERS) $(id+'V').textContent = id==='size' ? ($(id).value/10).toFixed(1)+' s' : $(id).value+unit;
   $('angleV').textContent = $('angle').value+'°'; $('distV').textContent = (+$('dist').value).toFixed(1)+' m'; $('xoverV').textContent = $('xover').value+' Hz';
   audio.playbackRate = $('speed').value/100;
@@ -203,13 +233,13 @@ $('addyt').onclick = () => {
   $('yt').replaceChildren(f);
 };
 $('play').onclick = () => { if(now<0){ songs.length ? start(0) : $('demo').click(); return; } build(); audio.paused ? audio.play() : audio.pause(); };
-audio.onplay = () => $('play').textContent='❚❚ Pause';
-audio.onpause = () => $('play').textContent='▶ Play';
+const playLabel = on => $('play').innerHTML = `<svg class="solid" viewBox="0 0 24 24"><path d="${on?'M8 5v14M16 5v14':'M7 4l13 8-13 8z'}"/></svg>${on?'Pause':'Play'}`;
+audio.onplay = () => playLabel(true); audio.onpause = () => playLabel(false); playLabel(false);
 $('prev').onclick = () => start((now-1+songs.length)%songs.length);
 $('next').onclick = () => start((now+1)%songs.length);
 audio.onended = () => $('next').click();
 const mmss = s => Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-audio.ontimeupdate = () => { $('time').textContent = mmss(audio.currentTime); if(audio.duration) $('seek').value = audio.currentTime/audio.duration*1000; };
+audio.ontimeupdate = () => { $('time').textContent = mmss(audio.currentTime); if(audio.duration) $('seek').value = audio.currentTime/audio.duration*1000; paint(); };
 $('seek').oninput = () => { if(audio.duration) audio.currentTime = $('seek').value/1000*audio.duration; };
 
 // An original little tune in a freygish scale, generated here so it needs no download
@@ -233,42 +263,71 @@ $('demo').onclick = async () => { build(); if(demoIndex===null) demoIndex = addS
 // ---------- Drawing the room and meters ----------
 const stage=$('stage'), sg=stage.getContext('2d'), vu=$('vu'), vg=vu.getContext('2d');
 const fit = c => { const w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio||1; if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){ c.width=w*r; c.height=h*r; } c.getContext('2d').setTransform(r,0,0,r,0,0); return [w,h]; };
-const scale = () => Math.min(stage.clientWidth/6.5,stage.clientHeight/5.2)/Math.max(1,...speakers.map(p=>Math.max(Math.abs(p.x),Math.abs(p.z))/2.3)), OY = .7; // you sit low in the picture
+const OY = .75; // you sit low in the picture
+const far = () => Math.max(1,...speakers.map(p=>Math.max(Math.abs(p.x)/1.7,Math.abs(p.z)/2.1)));
+const scale = () => { const y=stage.clientHeight/4/far(); return {y, x:Math.min(y*1.7,stage.clientWidth/5.4/far())}; };
 const buf = new Uint8Array(2048);
 function level(a){ if(!a) return 0; a.getByteTimeDomainData(buf); let s=0; for(const x of buf) s+=((x-128)/128)**2; return Math.min(1,Math.sqrt(s/buf.length)*3); }
-function cabinet(x,y,w,h,cones,pump,label,face){
-  sg.save(); sg.translate(x,y); sg.rotate(face); sg.fillStyle='#222'; sg.strokeStyle='#ddd'; sg.lineWidth=1.5;
-  sg.fillRect(-w/2,-h/2,w,h); sg.strokeRect(-w/2,-h/2,w,h);
-  for(let i=0;i<cones;i++){ const cy=-h/2+h*(i+.5)/cones, r=Math.min(w*.38,h/cones*.42);
-    for(const k of [1,.62+pump*.25,.22]){ sg.beginPath(); sg.arc(0,cy,r*k,0,7); sg.stroke(); } }
-  sg.restore(); sg.fillStyle='#aaa'; sg.textAlign='center'; sg.fillText(label,x,y+Math.max(w,h)/2+14);
+const box = (x,y,w,h,r,fill) => { sg.beginPath(); sg.roundRect ? sg.roundRect(x,y,w,h,r) : sg.rect(x,y,w,h); sg.fillStyle=fill; sg.fill(); };
+const disc = (x,y,r,fill) => { sg.beginPath(); sg.arc(x,y,r,0,7); sg.fillStyle=fill; sg.fill(); };
+const shade = (x,y,r,a,b) => { const g=sg.createRadialGradient(x-r*.3,y-r*.35,r*.08,x,y,r); g.addColorStop(0,a); g.addColorStop(1,b); return g; };
+function cone(x,y,r,pump){
+  disc(x,y,r,shade(x,y,r,'#4a4440','#0d0b0a')); disc(x,y,r*.84,'#0b0908');
+  disc(x,y,r*.76,shade(x,y,r*.76,'#8a6448','#15100d')); disc(x,y,r*.5,shade(x,y,r*.5,'#1b1512','#4a3426'));
+  disc(x,y,r*(.27+pump*.08),shade(x,y,r*.3,'#7d7068','#0c0a09'));
+}
+function cabinet(x,y,w,h,kind,cones,pump,label,turn){
+  sg.save(); sg.translate(x,y); sg.rotate(turn);
+  const side=w*.09, dir=x>stage.clientWidth/2?-1:1;
+  sg.shadowColor='rgba(0,0,0,.65)'; sg.shadowBlur=26; sg.shadowOffsetY=14;
+  const wood=sg.createLinearGradient(-w/2,-h/2,w/2,h/2); wood.addColorStop(0,'#8a5434'); wood.addColorStop(.5,'#5a321f'); wood.addColorStop(1,'#3b2015');
+  box(-w/2+Math.min(0,dir*side),-h/2,w+side,h+side*.8,7,wood); sg.shadowColor='transparent';
+  const face=sg.createLinearGradient(0,-h/2,0,h/2); face.addColorStop(0,'#2b2624'); face.addColorStop(1,'#141110');
+  box(-w/2+3,-h/2+3,w-6,h-6,4,face);
+  sg.strokeStyle='rgba(246,192,124,.22)'; sg.lineWidth=1; sg.strokeRect(-w/2+5,-h/2+5,w-10,h-10);
+  for(const i of [-1,1]) for(const j of [-1,1]) disc(i*(w/2-10),j*(h/2-10),2.4,'#7d6f62');
+  if(kind==='sub') cone(0,0,w*.39,pump);
+  else if(cones>2) for(let i=0;i<cones;i++) cone(0,-h/2+h*(i+.5)/cones,Math.min(w*.33,h/cones*.43),pump);
+  else if(cones===1) cone(0,0,w*.36,pump);
+  else { disc(0,-h*.25,w*.19,shade(0,-h*.25,w*.19,'#3d3734','#0e0c0b')); disc(0,-h*.25,w*.09,shade(0,-h*.25,w*.09,'#d0b59a','#24180f')); cone(0,h*.15,w*.37,pump); }
+  sg.restore(); sg.fillStyle='#c9bba9'; sg.textAlign='center'; sg.fillText(label,x,y+h/2+side+17);
 }
 function draw(){
-  const [w,h]=fit(stage), s=scale(), X=p=>w/2+p.x*s, Y=p=>h*OY+p.z*s;
-  sg.clearRect(0,0,w,h); sg.font='12px system-ui'; sg.strokeStyle='#262626'; sg.lineWidth=1;
-  for(let m=-20;m<=20;m++){ sg.beginPath(); sg.moveTo(w/2+m*s,0); sg.lineTo(w/2+m*s,h); sg.moveTo(0,h*OY+m*s); sg.lineTo(w,h*OY+m*s); sg.stroke(); }
-  const me={x:head.x,z:head.z}, type=$('type').value, cones = type==='Line arrays'?5:type==='Small radio'?1:2, pump = N?level(N.master):0;
-  speakers.forEach((p,i)=>cabinet(X(p),Y(p),30,type==='Line arrays'?78:46,cones,pump,(i?'Right':'Left'),Math.atan2(X(me)-X(p),Y(p)-Y(me))));
-  if(SUBS[$('sub').value]) subs.slice(0,+$('nsubs').value).forEach(p=>{ const size=28+parseInt($('sub').value)*1.6; cabinet(X(p),Y(p),size,size,1,pump,'Sub',0); });
+  const [w,h]=fit(stage), s=scale(), X=p=>w/2+p.x*s.x, Y=p=>h*OY+p.z*s.y;
+  sg.clearRect(0,0,w,h); sg.font='500 12px Inter, system-ui'; sg.strokeStyle='rgba(232,165,88,.07)'; sg.lineWidth=1;
+  for(let gx=w/2%44;gx<w;gx+=44){ sg.beginPath(); sg.moveTo(gx,0); sg.lineTo(gx,h); sg.stroke(); }
+  for(let gy=h*OY%44;gy<h;gy+=44){ sg.beginPath(); sg.moveTo(0,gy); sg.lineTo(w,gy); sg.stroke(); }
+  const me={x:head.x,z:head.z}, type=$('type').value, cones = type==='Line arrays'?4:type==='Small radio'?1:2, pump = N?level(N.master):0;
+  // dashed lines showing the angle of your speakers
+  sg.setLineDash([4,6]); sg.strokeStyle='rgba(232,165,88,.3)';
+  for(const p of speakers){ sg.beginPath(); sg.moveTo(X(me),Y(me)); sg.lineTo(X(p),Y(p)); sg.stroke(); }
+  sg.beginPath(); sg.ellipse(X(me),Y(me),62,48,0,Math.PI*1.15,Math.PI*1.85); sg.stroke(); sg.setLineDash([]);
+  const size = Math.max(.42,1/far()**.6)*Math.min(1,h/345,w/640);
+  if(SUBS[$('sub').value]) subs.slice(0,+$('nsubs').value).forEach(p=>{ const d=(82+parseInt($('sub').value)*3)*size; cabinet(X(p),Y(p),d,d,'sub',1,pump,'Sub',0); });
+  speakers.forEach((p,i)=>cabinet(X(p),Y(p),(type==='Small radio'?78:92)*size,(type==='Line arrays'?176:type==='Small radio'?78:148)*size,'main',cones,pump,i?'Right':'Left',
+    Math.max(-.42,Math.min(.42,-Math.atan2(X(me)-X(p),Y(me)-Y(p))*.5))));
   // your head, with earbuds and nose
   sg.save(); sg.translate(X(me),Y(me)); sg.rotate(head.yaw);
-  sg.fillStyle='#eee'; sg.beginPath(); sg.arc(0,0,20,0,7); sg.fill();
-  sg.beginPath(); sg.moveTo(-7,-18); sg.lineTo(0,-32); sg.lineTo(7,-18); sg.fill();
-  sg.fillStyle='#777'; sg.fillRect(-25,-6,7,12); sg.fillRect(18,-6,7,12); sg.restore();
-  sg.fillStyle='#aaa'; sg.fillText('You',X(me),Y(me)+38);
-  const [vw,vh]=fit(vu); vg.clearRect(0,0,vw,vh); vg.font='12px system-ui'; vg.textAlign='center';
+  sg.shadowColor='rgba(246,192,124,.45)'; sg.shadowBlur=22;
+  sg.fillStyle='#d8cec2'; sg.beginPath(); sg.moveTo(-9,-17); sg.lineTo(0,-31); sg.lineTo(9,-17); sg.fill();
+  disc(0,0,21,shade(0,0,23,'#ffffff','#b9ad9f')); sg.shadowColor='transparent';
+  box(-26,-8,7,16,3,'#a89c90'); box(19,-8,7,16,3,'#a89c90'); sg.restore();
+  sg.fillStyle='#f3ece3'; sg.fillText('You',X(me),Y(me)+40);
+  const [vw,vh]=fit(vu); vg.clearRect(0,0,vw,vh); vg.font='500 12px Inter, system-ui'; vg.textAlign='center';
+  const n=22, top=14, row=(vh-top-30)/n;
   [['L',N&&N.mains[0].meter],['R',N&&N.mains[1].meter],['Out',N&&N.master]].forEach(([name,a],i)=>{
-    const lit=Math.round(level(a)*18), x=vw/2-62+i*44;
-    for(let k=0;k<18;k++){ vg.fillStyle = k<lit ? (k>14?'#fff':'#bbb') : '#222'; vg.fillRect(x,vh-28-k*7.4,36,5); }
-    vg.fillStyle='#aaa'; vg.fillText(name,x+18,vh-8);
+    const lit=Math.round(level(a)*n), x=vw/2-57+i*42;
+    for(let k=0;k<n;k++){ const on=k<lit; vg.shadowColor=on?'#e8a558':'transparent'; vg.shadowBlur=on?7:0;
+      vg.fillStyle = on ? (k>n*.75?'#ffdcae':k>n*.4?'#f6c07c':'#e8a558') : '#33291f'; vg.fillRect(x,vh-30-(k+1)*row,30,row-2.5); }
+    vg.shadowBlur=0; vg.fillStyle='#8d7d6b'; vg.fillText(name,x+15,vh-10);
   });
   requestAnimationFrame(draw);
 }
 let held=null;
-const metres = e => { const r=stage.getBoundingClientRect(), s=scale(); return {x:(e.clientX-r.left-r.width/2)/s, z:(e.clientY-r.top-r.height*OY)/s}; };
+const metres = e => { const r=stage.getBoundingClientRect(), s=scale(); return {x:(e.clientX-r.left-r.width/2)/s.x, z:(e.clientY-r.top-r.height*OY)/s.y}; };
 stage.onpointerdown = e => {
-  const p=metres(e), all=[...speakers,...(SUBS[$('sub').value]?subs.slice(0,+$('nsubs').value):[])];
-  held = all.map(o=>[Math.hypot(o.x-p.x,o.z-p.z),o]).filter(a=>a[0]<45/scale()).sort((a,b)=>a[0]-b[0])[0]?.[1];
+  const p=metres(e), s=scale(), all=[...speakers,...(SUBS[$('sub').value]?subs.slice(0,+$('nsubs').value):[])];
+  held = all.map(o=>[Math.hypot((o.x-p.x)*s.x,(o.z-p.z)*s.y),o]).filter(a=>a[0]<65).sort((a,b)=>a[0]-b[0])[0]?.[1];
   if(held) stage.setPointerCapture(e.pointerId);
 };
 stage.onpointermove = e => { if(held){ Object.assign(held,metres(e)); update(); } };
@@ -277,21 +336,31 @@ stage.onpointerup = stage.onpointercancel = () => held=null;
 // ---------- Head tracking ----------
 let landmarker, zero=null, raw=null, last=-1;
 $('center').onclick = () => { zero = raw && {...raw}; head.yaw = head.pitch = head.x = head.z = 0; $('turn').value=0; listener(); };
+// Never wait forever: every step has a time limit and says what went wrong
+const within = (p,sec,what) => Promise.race([p, new Promise((_,no)=>setTimeout(()=>no(new Error(what+' took too long. Check your internet and try again.')),sec*1000))]);
 $('track').onclick = async () => {
-  build(); const v=$('cam'); $('track').disabled=true;
+  build(); const v=$('cam'); $('track').disabled=true; let stream;
   try{
     say('Asking for the camera…');
-    v.srcObject = await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});
-    await v.play(); v.style.display='block'; say('Loading the head tracker…');
+    stream = await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});
+    // the preview must be on screen before it plays, or some tablets stall it
+    v.srcObject = stream; v.classList.remove('off'); say('Camera allowed. Starting the picture…');
+    await within(v.play(),10,'The camera picture');
+    say('Loading the head tracker… this can take a moment.');
     const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-    const {FaceLandmarker,FilesetResolver} = await import(base+'/vision_bundle.mjs');
-    landmarker = await FaceLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(base+'/wasm'),{
-      baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},
-      runningMode:'VIDEO',numFaces:1,outputFacialTransformationMatrixes:true});
-    say('Head tracking is on.'); setInterval(follow,50);
+    landmarker = await within((async()=>{
+      const {FaceLandmarker,FilesetResolver} = await import(base+'/vision_bundle.mjs');
+      return FaceLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(base+'/wasm'),{
+        baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},
+        runningMode:'VIDEO',numFaces:1,outputFacialTransformationMatrixes:true});
+    })(),60,'Loading the head tracker');
+    $('track').classList.add('live'); say('Head tracking is on.');
+    // wait for each look to finish before the next, so the screen stays responsive
+    const loop = () => { try{ follow(); }catch(err){ console.error(err); say('Head tracking stopped. Reload the page to try again.'); return; } setTimeout(loop,60); };
+    loop();
   }catch(err){
     say('Camera could not start: '+(err.name==='NotAllowedError'?'permission was blocked.':err.message));
-    v.srcObject?.getTracks().forEach(t=>t.stop()); v.style.display='none'; $('track').disabled=false;
+    stream?.getTracks().forEach(t=>t.stop()); v.srcObject=null; v.classList.add('off'); $('track').disabled=false;
   }
 };
 function follow(){
@@ -329,7 +398,7 @@ function apply(){
   (own?v.values:v).forEach((x,i)=>$(KEYS[i]).value=x);
   arrange();
   const a=$('angle').value/2*Math.PI/180, d=+$('dist').value;
-  subs.forEach((p,i)=>{ p.x=(i?1:-1)*(Math.sin(a)*d+.9); p.z=-Math.cos(a)*d*.55-.3; });
+  subs.forEach((p,i)=>{ p.x=(i?1:-1)*(Math.sin(a)*d+.9); p.z=-Math.cos(a)*d*.45-.2; });
   if(own){ $('xover').value=v.xover; speakers.forEach((p,i)=>Object.assign(p,v.speakers[i])); subs.forEach((p,i)=>Object.assign(p,v.subs[i])); }
   echo(); update(); say($('place').value+': '+$('spot').value);
 }
