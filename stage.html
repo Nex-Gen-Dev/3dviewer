@@ -22,18 +22,24 @@
   .way{position:fixed;transform:translateY(-50%);background:rgba(232,165,88,.92);color:#2a1a0c;font-weight:600;border-radius:999px;padding:6px 12px;pointer-events:none}
   #cam{position:fixed;right:14px;bottom:var(--above,130px);width:132px;transform:scaleX(-1);border:1px solid #b97a35;border-radius:10px;touch-action:none;cursor:move}
   #cam.off{opacity:0;pointer-events:none;width:2px}
+  #keys{position:fixed;left:8px;right:8px;bottom:var(--above,130px);z-index:6;display:none;background:#211a15;border:1px solid #4a3a2c;border-radius:14px;padding:7px}
+  #keys header{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:7px} #keys header b{margin-right:auto;font-weight:500}
+  #board{position:relative;height:170px;touch-action:none;display:flex}
+  #board i{flex:1;background:linear-gradient(#fdfaf2,#e8e1d2);border:1px solid #6b5a48;border-radius:0 0 8px 8px}
+  #board u{position:absolute;top:0;height:60%;background:linear-gradient(#111,#2a2a2e);border:1px solid #000;border-radius:0 0 6px 6px;z-index:1}
+  #board .on{background:#f6c07c}
+  body.playing #walk{display:none} body.playing #edit{display:none!important}
   #show{position:fixed;right:8px;bottom:8px;display:none;z-index:5}
-  #credit{position:fixed;right:10px;top:var(--below,70px);font-size:11px;color:#c9bba9;text-shadow:0 1px 3px #000} #credit a{color:inherit}
-  body.clean .bar,body.clean #walk,body.clean #credit{display:none!important} body.clean #show{display:block}
+  body.clean .bar,body.clean #walk{display:none!important} body.clean #show{display:block}
 </style>
 </head>
 <body>
 <div id="top" class="bar">
   <button id="home">‹ Home</button><b>Live Stage</b><span id="status">Put on your earbuds, pick a place, press Play.</span>
-  <select id="venue" aria-label="Place"></select><button id="turnroom">Turn room ⟳</button><button id="hd">Sharper picture</button><button id="track">● Start head tracking</button><button id="center">Recenter</button>
+  <select id="venue" aria-label="Place"></select><button id="track">● Start head tracking</button><button id="center">Recenter</button>
 </div>
 <div id="bottom" class="bar">
-  <button id="play">▶ Play</button><button id="demo">Guitar demo</button>
+  <button id="play">▶ Play</button><button id="song">★ Hood (demo song)</button><button id="demo">Guitar demo</button><button id="piano">🎹 Play keyboard</button>
   <label class="file">Upload your own music<input id="file" type="file" accept="audio/*" hidden></label>
   <input id="url" type="text" placeholder="Direct audio link (.mp3)"><button id="addurl">Play link</button>
   <select id="add" aria-label="Add to the room"><option value="">＋ Add to the room…</option><option value="monitor">Studio monitor</option><option value="pa">PA speaker on a stand</option><option value="array">Line array</option><option value="sub">Subwoofer</option><option value="wedge">Floor wedge</option><option value="keys">Keyboard on a stand</option></select>
@@ -45,45 +51,51 @@
 </div>
 <div id="edit" class="bar"><b id="selname"></b><button data-a="up">Raise</button><button data-a="down">Lower</button><button data-a="turn">Turn ⟳</button><button data-a="side">Channel</button><button data-a="del">Remove</button><button data-a="done">Done</button></div>
 <div id="walk"><span></span><button data-w="f" aria-label="Walk forward">▲</button><span></span><button data-w="l" aria-label="Step left">◀</button><button data-w="b" aria-label="Walk back">▼</button><button data-w="r" aria-label="Step right">▶</button></div>
-<div id="credit">Hall photos: <a href="https://polyhaven.com" target="_blank" rel="noopener">Powered by Poly Haven</a></div>
+<div id="keys"><header><b>Keyboard</b><button id="lower">‹ Octave</button><button id="higher">Octave ›</button>
+  <select id="voice" aria-label="Sound"><option>Piano</option><option>Organ</option><option>Synth lead</option><option>Strings</option></select>
+  <button id="midi">Connect my USB keyboard</button><button id="closekeys">Close</button></header><div id="board"></div></div>
 <button id="show">Show menus</button>
 <video id="cam" class="off" playsinline muted autoplay></video>
 <audio id="audio" crossorigin="anonymous" loop></audio>
 <script src="guitar.js"></script>
+<script src="camera.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 const $ = id => document.getElementById(id), say = t => $('status').textContent = t, audio = $('audio');
 $('home').onclick = () => location.href = 'index.html#home';
-let THREE, RoundedBoxGeometry, RGBELoader;
+let THREE, RoundedBoxGeometry, buildRoom, buildSinger, SONG, isHisSong, mouthAt;
 try{
   THREE = await import('three');
   ({RoundedBoxGeometry} = await import('three/addons/geometries/RoundedBoxGeometry.js'));
-  ({RGBELoader} = await import('three/addons/loaders/RGBELoader.js'));
+  ({buildRoom} = await import('./rooms.js'));
+  ({buildSinger,SONG,isHisSong,mouthAt} = await import('./singer.js'));
 }catch{ say('Could not load the 3D library. Check your internet and reload.'); throw new Error('three'); }
 
-// photo: a 360° picture from Poly Haven. layout: [kind, x, z, height, channel] in metres. channel 0 left, 1 right, -1 both.
-const FRONT = [['array',-4,-6,1,0],['array',4,-6,1,1],['sub',-2,-5.6,0,-1],['sub',2,-5.6,0,-1]];
+// layout: [kind, x, z, height above the floor or stage, channel] in metres. channel 0 left, 1 right, -1 both.
+const HUNG = [['array',-4.1,-5.6,.9,0],['array',4.1,-5.6,.9,1]], SUBS = [['sub',-2.6,-4.6,0,-1],['sub',2.6,-4.6,0,-1]], WEDGES = [['wedge',-1.2,-4.5,0,0],['wedge',1.2,-4.5,0,1]];
+const PA = [['pa',-4,-5,0,0],['pa',4,-5,0,1]];
 const VENUES = {
-  'Concert hall':{photo:'music_hall_01', radius:18, echo:2.8, wet:.3, layout:[...FRONT,['wedge',-1.2,-3,0,0],['wedge',1.2,-3,0,1],['keys',0,-4.5,0]]},
-  'Grand music hall':{photo:'music_hall_02', radius:18, echo:3.2, wet:.35, layout:[...FRONT,['keys',2,-4,0]]},
-  'Wedding hall':{photo:'ballroom', radius:14, echo:1.8, wet:.22, layout:[['pa',-3.2,-4,0,0],['pa',3.2,-4,0,1],['sub',-2.2,-4.2,0,-1],['sub',2.2,-4.2,0,-1],['keys',0,-4,0],['wedge',1.5,-2.6,0,-1]]},
-  'Dance hall':{photo:'dancing_hall', radius:16, echo:1.6, wet:.2, layout:[['pa',-4,-4,0,0],['pa',4,-4,0,1],['pa',-4,4,0,0],['pa',4,4,0,1],['sub',-2,-5,0,-1],['sub',2,-5,0,-1]]},
-  'Theatre':{photo:'pretville_cinema', radius:16, echo:1.2, wet:.15, layout:[...FRONT,['monitor',-5,1,1.6,0],['monitor',5,1,1.6,1]]},
-  'Garden wedding':{photo:'outdoor_chapel', radius:30, echo:.5, wet:.04, layout:[['pa',-3,-4,0,0],['pa',3,-4,0,1],['sub',0,-4.5,0,-1],['keys',-1.5,-3.5,0]]},
-  'Everything':{photo:'music_hall_02', radius:18, echo:2, wet:.2, layout:[...FRONT,['monitor',-1,-2,1.2,0],['monitor',1,-2,1.2,1],['pa',-5,0,0,0],['pa',5,0,0,1],['pa',-3,5,0,0],['pa',3,5,0,1],['keys',0,-4.5,0]]},
+  'Concert hall':{echo:2.8, wet:.3, layout:[...HUNG,...SUBS,...WEDGES,['keys',2.6,-6.5,0]]},
+  'Grand music hall':{echo:3.2, wet:.35, layout:[...HUNG,...SUBS,['keys',-2.8,-6.5,0]]},
+  'Wedding hall':{echo:1.8, wet:.22, layout:[...PA,...SUBS,...WEDGES,['keys',2.4,-6.2,0]]},
+  'Dance hall':{echo:1.6, wet:.2, layout:[...HUNG,...PA,...SUBS,['keys',3,-6.5,0]]},
+  'Theatre':{echo:1.2, wet:.15, layout:[...PA,...WEDGES,['keys',2.6,-6.5,0]]},
+  'Garden wedding':{echo:.5, wet:.04, layout:[...PA,['sub',-2.8,-4.8,0,-1],['keys',-2.4,-6,0]]},
+  'Recording studio':{echo:.4, wet:.05, layout:[['monitor',-1.4,-2.8,1,0],['monitor',1.4,-2.8,1,1],['sub',-2.6,-3,0,-1],['keys',2.4,-1.8,0]]},
 };
 for(const k in VENUES) $('venue').add(new Option(k));
 const NAMES = {monitor:'Studio monitor',pa:'PA speaker',array:'Line array',sub:'Subwoofer',wedge:'Floor wedge',keys:'Keyboard'};
-const EYE = 1.6;
+const EYE = 1.6, MAXFAR = 10;
 
 // ---------- 3D ----------
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.toneMapping = THREE.ACESFilmicToneMapping; document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65,1,.05,300);
 camera.rotation.order = 'YXZ';
-scene.add(new THREE.HemisphereLight(0xfff2e0,0x302418,.9));
-const sun = new THREE.DirectionalLight(0xffe6c8,1.2); sun.position.set(3,8,5); scene.add(sun);
-
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+const hemi = new THREE.HemisphereLight(0xfff2e0,0x302418,.9); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe6c8,1.4); sun.position.set(3,10,3); sun.target.position.set(0,0,-4); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-.0008;
+Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,far:30}); scene.add(sun,sun.target);
 function canvasTex(size,paint,repeat=1){
   const c=document.createElement('canvas'); c.width=c.height=size; paint(c.getContext('2d'),size);
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(repeat,repeat); t.colorSpace=THREE.SRGBColorSpace; return t;
@@ -155,39 +167,24 @@ function build(kind){
     ear=1;
   }
   const floorShade=shadow(g,kind==='array'?2:1.6,kind==='array'?1.4:1.3);
+  g.traverse(o=>{ if(o.isMesh && o!==floorShade) o.castShadow=true; });
   return {g,body,cones,ear,floorShade};
 }
 
-// ---------- The hall photo, laid onto a floor so you can walk inside it ----------
-let room=null, photo=null, roomTurn=0, sharp=false, loading=0;
-function skyMesh(tex,radius){
-  const geo=new THREE.SphereGeometry(radius,96,64); geo.scale(1,1,-1);
-  const p=geo.attributes.position, v=new THREE.Vector3(), h=EYE, floor=-h*1.5;
-  for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i); if(v.y<0){ const f=v.y<floor ? -h/v.y : 1-v.y*v.y/(3*floor*floor); v.multiplyScalar(f); p.setXYZ(i,v.x,v.y,v.z); } }
-  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex})); m.position.y=h; return m;
+// ---------- The room ----------
+let room=null;
+const reshadow = () => renderer.shadowMap.needsUpdate = true;
+function loadRoom(){
+  if(room){ scene.remove(room.group); room.group.traverse(o=>{ o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); o.isLight&&o.dispose?.(); }); }
+  room=buildRoom(THREE,$('venue').value); scene.add(room.group);
+  scene.background=new THREE.Color(room.sky); scene.fog=room.outside?new THREE.Fog(room.sky,20,45):null;
+  hemi.intensity=room.ambient*1.1; sun.intensity=room.outside?2:1.1; reshadow();
+  say($('venue').value+' ready. Tap a speaker to move it.');
 }
-function plainRoom(){
-  const g=new THREE.Group(); const grid=new THREE.GridHelper(40,40,0x5a4128,0x34261a); g.add(grid); return g;
-}
-async function loadRoom(){
-  const V=VENUES[$('venue').value], run=++loading, res=sharp?'4k':'2k';
-  say('Loading the '+$('venue').value.toLowerCase()+' photo…');
-  try{
-    const tex=await new RGBELoader().loadAsync(`https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/${res}/${V.photo}_${res}.hdr`);
-    if(run!==loading){ tex.dispose(); return; }
-    tex.mapping=THREE.EquirectangularReflectionMapping;
-    clearRoom(); photo=tex; scene.environment=tex; room=skyMesh(tex,V.radius); room.rotation.y=roomTurn; scene.add(room);
-    say($('venue').value+' ready. Tap a speaker to move it.');
-  }catch(err){
-    if(run!==loading) return;
-    console.error(err); clearRoom(); room=plainRoom(); scene.add(room); say('The hall photo did not load. Check your internet and pick the place again.');
-  }
-}
-function clearRoom(){ if(room){ scene.remove(room); room.geometry?.dispose(); room.material?.dispose(); room=null; } photo?.dispose(); photo=null; scene.environment=null; }
 
 // ---------- Things in the room ----------
 let things=[], selected=null;
-const key = () => 'stage:'+$('venue').value;
+const key = () => 'stage3:'+$('venue').value;
 const marker=new THREE.Mesh(new THREE.RingGeometry(.62,.7,48),new THREE.MeshBasicMaterial({color:0xf6c07c,transparent:true,opacity:.9,side:THREE.DoubleSide,depthTest:false})); marker.rotation.x=-Math.PI/2; marker.visible=false; scene.add(marker);
 function place(kind,x,z,y=0,side,turn){
   const t={kind,x,z,y,side:side ?? (x<-.3?0:x>.3?1:-1),turn:turn||0, ...build(kind)};
@@ -197,13 +194,13 @@ function place(kind,x,z,y=0,side,turn){
   things.push(t); move(t); return t;
 }
 function move(t){
-  t.g.position.set(t.x,0,t.z); t.g.rotation.y=Math.atan2(-t.x,-t.z)+t.turn;
+  const base=room.floorAt(t.x,t.z); t.g.position.set(t.x,base,t.z); t.g.rotation.y=Math.atan2(-t.x,-t.z)+t.turn; reshadow();
   t.body.position.y=t.y; t.floorShade.material.opacity=Math.max(.15,1-t.y/3);
-  const pos=V3(t.x,t.y+t.ear,t.z);
+  const pos=V3(t.x,base+t.y+t.ear,t.z);
   t.rings.forEach(r=>{ r.position.copy(pos); r.lookAt(0,EYE,0); });
   if(t.pan) setPan(t);
 }
-function remove(t){ scene.remove(t.g,...t.rings); t.way.remove(); t.nodes?.forEach(n=>n.disconnect()); things=things.filter(o=>o!==t); }
+function remove(t){ reshadow(); scene.remove(t.g,...t.rings); t.way.remove(); t.nodes?.forEach(n=>n.disconnect()); things=things.filter(o=>o!==t); }
 function layout(fresh){
   [...things].forEach(remove); select(null);
   let saved; if(!fresh) try{ saved=JSON.parse(localStorage.getItem(key())); }catch{}
@@ -230,7 +227,7 @@ $('edit').onclick = e => {
 $('add').onchange = () => {
   const kind=$('add').value; $('add').value=''; if(!kind) return;
   const fx=Math.sin(now.yaw*+$('gain').value), fz=-Math.cos(now.yaw*+$('gain').value);
-  const t=place(kind,camera.position.x+fx*3,camera.position.z+fz*3,kind==='monitor'?1:0);
+  const t=place(kind,camera.position.x+fx*5,camera.position.z+fz*5,kind==='monitor'?1:0);
   wire(); select(t); save();
 };
 $('reset').onclick = () => { try{ localStorage.removeItem(key()); }catch{} layout(true); };
@@ -249,7 +246,7 @@ function sound(){
   N={split,bus,vol,wet,conv,meter,echo:0}; wire();
 }
 function setPan(t){
-  const p=t.pan, y=t.y+t.ear;
+  const p=t.pan, y=room.floorAt(t.x,t.z)+t.y+t.ear;
   if(p.positionX){ p.positionX.value=t.x; p.positionY.value=y; p.positionZ.value=t.z; } else p.setPosition(t.x,y,t.z);
 }
 function wire(){
@@ -277,17 +274,73 @@ $('vol').oninput = () => { if(N) N.vol.gain.value=$('vol').value/70; };
 
 let demo;
 function play(src,name){ sound(); audio.src=src; audio.play().then(()=>say('Playing: '+name)).catch(()=>say('That song could not be played.')); }
-const playDemo = () => play(demo ||= guitarDemo(),'Guitar demo');
-$('demo').onclick = playDemo;
+const playDemo = () => play(SONG,'Hood');
+$('song').onclick = playDemo;
+$('demo').onclick = () => play(demo ||= guitarDemo(),'Guitar demo');
 $('play').onclick = () => { if(!audio.src) return playDemo(); sound(); audio.paused?audio.play():audio.pause(); };
 audio.onplay = () => $('play').textContent='❚❚ Pause'; audio.onpause = () => $('play').textContent='▶ Play';
 $('file').onchange = e => { const f=e.target.files[0]; if(f) play(URL.createObjectURL(f),f.name); e.target.value=''; };
 $('addurl').onclick = () => { const u=$('url').value.trim(); if(!/^https:\/\//.test(u)) return say('Paste a link that starts with https://'); play(u,u.split('/').pop()||u); };
 audio.onerror = () => say('That link does not allow this page to use its sound. Download the song and upload it.');
-$('venue').onchange = () => { roomTurn=0; stepped.set(0,0,0); layout(); loadRoom(); };
-$('turnroom').onclick = () => { roomTurn+=Math.PI/4; if(room) room.rotation.y=roomTurn; };
-$('hd').onclick = () => { sharp=!sharp; $('hd').textContent=sharp?'Lighter picture':'Sharper picture'; loadRoom(); };
+$('venue').onchange = () => { stepped.set(0,0,0); loadRoom(); layout(); };
 $('hide').onclick = () => document.body.classList.add('clean'); $('show').onclick = () => document.body.classList.remove('clean');
+
+// ---------- Playing the keyboard ----------
+let octave=4, board=null;
+const held=new Map(), NOTE=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function noteOn(n){
+  if(held.has(n)) return;
+  sound();
+  const kb=things.find(t=>t.kind==='keys'), out=ctx.createGain(), filter=ctx.createBiquadFilter(), now=ctx.currentTime, f=440*Math.pow(2,(n-69)/12);
+  let dest=N.bus;
+  if(kb){ const p=ctx.createPanner(); p.panningModel='HRTF'; p.refDistance=4; kb.pan=p; setPan(kb); kb.pan=null; p.connect(N.bus); dest=p; }
+  const v=$('voice').value, parts={Piano:[['triangle',1,1],['sine',2,.4],['sine',3,.15]],Organ:[['sine',1,.8],['sine',2,.5],['sine',4,.3]],'Synth lead':[['sawtooth',1,.5],['square',1.006,.25]],Strings:[['sawtooth',1,.3],['sawtooth',1.008,.3],['sawtooth',.995,.3]]}[v];
+  const oscs=parts.map(([type,m,a])=>{ const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.value=f*m; g.gain.value=a; o.connect(g).connect(filter); o.start(); return o; });
+  filter.type='lowpass'; filter.frequency.setValueAtTime(Math.min(12000,f*(v==='Strings'?5:9)),now);
+  out.gain.setValueAtTime(0,now); out.gain.linearRampToValueAtTime(.35,now+(v==='Strings'?.25:.008));
+  if(v==='Piano'){ out.gain.setTargetAtTime(0,now+.02,.9); filter.frequency.setTargetAtTime(f*2,now,.5); }
+  filter.connect(out).connect(dest);
+  held.set(n,{out,oscs,dest}); light(n,true);
+}
+function noteOff(n){
+  const h=held.get(n); if(!h) return; held.delete(n); light(n,false);
+  const now=ctx.currentTime; h.out.gain.cancelScheduledValues(now); h.out.gain.setTargetAtTime(0,now,.12);
+  h.oscs.forEach(o=>o.stop(now+.8)); h.oscs[0].onended=()=>{ h.out.disconnect(); if(h.dest!==N.bus) h.dest.disconnect(); };
+}
+const light=(n,on)=>$('board').querySelector(`[data-n="${n}"]`)?.classList.toggle('on',on);
+function drawBoard(){
+  const b=$('board'); b.textContent='';
+  const first=12*(octave+1), count=innerWidth<700?13:25, whites=[];
+  for(let n=first;n<first+count;n++) if(!NOTE[n%12].includes('#')) whites.push(n);
+  for(let n=first;n<first+count;n++){
+    const black=NOTE[n%12].includes('#'), k=document.createElement(black?'u':'i'); k.dataset.n=n; k.title=NOTE[n%12]+(Math.floor(n/12)-1);
+    if(black){ const w=100/whites.length; k.style.width=w*.62+'%'; k.style.left=(whites.indexOf(n-1)+1)*w-w*.31+'%'; }
+    b.appendChild(k);
+  }
+}
+const fingers=new Map();
+const keyAt=e=>{ const k=document.elementFromPoint(e.clientX,e.clientY); return k?.parentElement===$('board')?+k.dataset.n:null; };
+function finger(e,n){ const was=fingers.get(e.pointerId); if(was===n) return; fingers.delete(e.pointerId); if(was!=null && ![...fingers.values()].includes(was)) noteOff(was); if(n!=null){ fingers.set(e.pointerId,n); noteOn(n); } }
+$('board').onpointerdown=e=>{ e.preventDefault(); e.target.releasePointerCapture?.(e.pointerId); finger(e,keyAt(e)); };
+addEventListener('pointermove',e=>{ if(fingers.has(e.pointerId)) finger(e,keyAt(e)); });
+for(const ev of ['pointerup','pointercancel']) addEventListener(ev,e=>finger(e,null));
+function openKeys(){ sound(); $('keys').style.display='block'; document.body.classList.add('playing'); drawBoard(); }
+function closeKeys(){ [...held.keys()].forEach(noteOff); $('keys').style.display='none'; document.body.classList.remove('playing'); }
+$('piano').onclick=()=>$('keys').offsetHeight?closeKeys():openKeys(); $('closekeys').onclick=closeKeys;
+$('lower').onclick=()=>{ octave=Math.max(1,octave-1); [...held.keys()].forEach(noteOff); drawBoard(); };
+$('higher').onclick=()=>{ octave=Math.min(6,octave+1); [...held.keys()].forEach(noteOff); drawBoard(); };
+// a computer keyboard works too: A row is the white keys, the row above is the black keys
+const TYPING='awsedftgyhujkolp;';
+addEventListener('keydown',e=>{ const i=TYPING.indexOf(e.key.toLowerCase()); if(i>=0 && !e.repeat && !/INPUT|SELECT/.test(e.target.tagName)) noteOn(12*(octave+1)+i); });
+addEventListener('keyup',e=>{ const i=TYPING.indexOf(e.key.toLowerCase()); if(i>=0) noteOff(12*(octave+1)+i); });
+$('midi').onclick=async()=>{
+  if(!navigator.requestMIDIAccess) return say('This browser cannot connect to a USB keyboard. Try Chrome.');
+  try{
+    const access=await navigator.requestMIDIAccess();
+    const listen=()=>{ let found=0; for(const input of access.inputs.values()){ found++; input.onmidimessage=({data:[s,n,vel]})=>{ if((s&240)===144&&vel) noteOn(n); else if((s&240)===128||(s&240)===144) noteOff(n); }; } say(found?'Your keyboard is connected. Play!':'Plug your keyboard into the tablet with a USB cable.'); };
+    access.onstatechange=listen; listen();
+  }catch{ say('The keyboard connection was not allowed.'); }
+};
 
 // ---------- Looking, walking and touching ----------
 const head={yaw:0,pitch:0,x:0,y:0,z:0}, now={...head}, stepped=new THREE.Vector3();
@@ -302,12 +355,13 @@ const aim=e=>ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.cl
 el.onpointerdown = e => {
   if(drag) return;
   aim(e); const hit=ray.intersectObjects(things.map(t=>t.body),true)[0];
+  if(hit){ let o=hit.object; while(!o.userData.thing) o=o.parent; if(o.userData.thing.kind==='keys' && !$('keys').offsetHeight) openKeys(); }
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:head.yaw,pitch:head.pitch};
   if(hit){
     let o=hit.object; while(!o.userData.thing) o=o.parent;
     const t=o.userData.thing; select(t); drag.thing=t;
     // drag on a level plane at the height you touched
-    drag.plane=new THREE.Plane(V3(0,1,0),-Math.min(hit.point.y,EYE-.4));
+    drag.plane=new THREE.Plane(V3(0,1,0),-Math.min(hit.point.y,camera.position.y-.4));
     const p=ray.ray.intersectPlane(drag.plane,new THREE.Vector3()); drag.off=p?{x:t.x-p.x,z:t.z-p.z}:null;
   } else select(null);
   el.setPointerCapture(e.pointerId);
@@ -317,7 +371,7 @@ el.onpointermove = e => {
   if(drag.thing){
     if(!drag.off || Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6) return;
     aim(e); const p=ray.ray.intersectPlane(drag.plane,new THREE.Vector3());
-    if(p){ const x=p.x+drag.off.x, z=p.z+drag.off.z, far=Math.hypot(x,z), max=VENUES[$('venue').value].radius*.6, k=far>max?max/far:1; drag.thing.x=x*k; drag.thing.z=z*k; move(drag.thing); drag.moved=true; }
+    if(p){ const x=p.x+drag.off.x, z=p.z+drag.off.z, far=Math.hypot(x,z), max=MAXFAR, k=far>max?max/far:1; drag.thing.x=x*k; drag.thing.z=z*k; move(drag.thing); drag.moved=true; }
   } else if(!live){ const g=+$('gain').value; head.yaw=drag.yaw-(e.clientX-drag.x)/innerWidth*4/g; head.pitch=drag.pitch+(e.clientY-drag.y)/innerHeight*2/g; }
 };
 el.onpointerup = el.onpointercancel = e => { if(drag&&e.pointerId===drag.id){ if(drag.moved) save(); drag=null; } };
@@ -331,7 +385,7 @@ $('track').onclick = async () => {
   sound(); $('track').disabled=true; let stream;
   try{
     say('Asking for the camera…');
-    stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false});
+    stream=await openCamera(1280,720);
     v.srcObject=stream; v.classList.remove('off'); say('Camera allowed. Starting the picture…');
     await within(v.play(),10,'The camera picture');
     say('Loading the head tracker… this can take a moment.');
@@ -376,9 +430,10 @@ function follow(t){
 
 const resize=()=>{ renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   document.documentElement.style.setProperty('--above',$('bottom').offsetHeight+18+'px'); document.documentElement.style.setProperty('--below',$('top').offsetHeight+14+'px'); };
-addEventListener('resize',resize); layout(); loadRoom(); resize();
+addEventListener('resize',resize); loadRoom(); layout(); resize();
 const samples=new Uint8Array(1024), view=new THREE.Vector3();
-let prev=0, tracked=0;
+let prev=0, tracked=0, lift=0;
+const singer=buildSinger(THREE); singer.group.visible=false; scene.add(singer.group);
 renderer.setAnimationLoop(t=>{
   const dt=Math.min(.1,(t-prev)/1000); prev=t;
   if(live && t-tracked>45){ tracked=t; try{ follow(performance.now()); }catch(err){ console.error(err); live=false; say('Head tracking stopped. Reload the page to try again.'); } }
@@ -387,14 +442,17 @@ renderer.setAnimationLoop(t=>{
   const g=+$('gain').value, yaw=Math.max(-Math.PI,Math.min(Math.PI,now.yaw*g)), pitch=Math.max(-1.2,Math.min(1.2,now.pitch*g));
   const fwd=(walking.has('f')?1:0)-(walking.has('b')?1:0), right=(walking.has('r')?1:0)-(walking.has('l')?1:0);
   stepped.x+=(Math.sin(yaw)*fwd+Math.cos(yaw)*right)*dt*2.2; stepped.z+=(-Math.cos(yaw)*fwd+Math.sin(yaw)*right)*dt*2.2;
-  const max=VENUES[$('venue').value].radius*.55, far=Math.hypot(stepped.x,stepped.z); if(far>max) stepped.multiplyScalar(max/far);
+  const max=MAXFAR, far=Math.hypot(stepped.x,stepped.z); if(far>max) stepped.multiplyScalar(max/far);
   let px=now.x+stepped.x, pz=now.z+stepped.z; const out=Math.hypot(px,pz); if(out>max){ px*=max/out; pz*=max/out; }
-  camera.position.set(px,EYE+now.y,pz); camera.rotation.set(pitch,-yaw,0); camera.updateMatrixWorld();
+  pz+=room.seat;
+  const eye=EYE+now.y+(lift+=(room.floorAt(px,pz)-lift)*Math.min(1,dt*6));
+  if($('venue').value==='Recording studio'){ px=Math.max(-3.8,Math.min(3.8,px)); pz=Math.max(-4,Math.min(4,pz)); }
+  camera.position.set(px,eye,pz); camera.rotation.set(pitch,-yaw,0); camera.updateMatrixWorld();
   if(N){
     // your ears are where the camera is
     const l=ctx.listener, c=Math.cos(pitch), fx=Math.sin(yaw)*c, fy=Math.sin(pitch), fz=-Math.cos(yaw)*c, ux=-Math.sin(yaw)*Math.sin(pitch), uy=Math.cos(pitch), uz=Math.cos(yaw)*Math.sin(pitch);
-    if(l.forwardX){ l.forwardX.value=fx; l.forwardY.value=fy; l.forwardZ.value=fz; l.upX.value=ux; l.upY.value=uy; l.upZ.value=uz; l.positionX.value=px; l.positionY.value=EYE+now.y; l.positionZ.value=pz; }
-    else { l.setOrientation(fx,fy,fz,ux,uy,uz); l.setPosition(px,EYE+now.y,pz); }
+    if(l.forwardX){ l.forwardX.value=fx; l.forwardY.value=fy; l.forwardZ.value=fz; l.upX.value=ux; l.upY.value=uy; l.upZ.value=uz; l.positionX.value=px; l.positionY.value=eye; l.positionZ.value=pz; }
+    else { l.setOrientation(fx,fy,fz,ux,uy,uz); l.setPosition(px,eye,pz); }
   }
   let level=0;
   if(N && !audio.paused){ N.meter.getByteTimeDomainData(samples); let s=0; for(const x of samples) s+=((x-128)/128)**2; level=Math.min(1,Math.sqrt(s/samples.length)*3); }
@@ -402,13 +460,16 @@ renderer.setAnimationLoop(t=>{
   for(const th of things){
     th.cones.forEach(c=>c.scale.setScalar(1+level*.06));
     th.rings.forEach(r=>{ const p=(t/900+r.userData.phase)%1; r.scale.setScalar((th.kind==='array'?1.6:.7)*(1+p*1.8)); r.material.opacity=level*(1-p)*.6; });
-    view.set(th.x,th.y+th.ear,th.z).applyMatrix4(camera.matrixWorldInverse);
+    view.set(th.x,th.g.position.y+th.y+th.ear,th.z).applyMatrix4(camera.matrixWorldInverse);
     const half=Math.tan(camera.fov/2*Math.PI/180)*camera.aspect, off=view.z>0 || Math.abs(view.x/-view.z)>half;
     th.way.hidden=!off || th.kind==='sub' || th.kind==='keys' || document.body.classList.contains('clean');
     if(!th.way.hidden){ const r=view.x>0?1:0, n=shown[r]++; th.way.hidden=n>3; th.way.textContent=r?NAMES[th.kind]+' ▶':'◀ '+NAMES[th.kind];
       th.way.style.left=r?'auto':'8px'; th.way.style.right=r?'8px':'auto'; th.way.style.top=(innerHeight*.3+n*40)+'px'; }
   }
-  if(selected) marker.position.set(selected.x,.02,selected.z);
+  if(selected) marker.position.set(selected.x,room.floorAt(selected.x,selected.z)+.02,selected.z);
+  // the singer comes out only for his own song
+  const [sx,sz]=room.singer; singer.group.visible=isHisSong(audio);
+  if(singer.group.visible){ singer.group.position.set(sx,room.floorAt(sx,sz),sz); if(!audio.paused) singer.animate(t,mouthAt(audio)); }
   renderer.render(scene,camera);
 });
 </script>

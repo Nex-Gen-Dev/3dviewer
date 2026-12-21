@@ -47,6 +47,9 @@
   #presets{display:flex;flex-wrap:wrap;gap:8px;padding:10px 11px;border-bottom:1px solid var(--border);align-items:center;color:var(--text-2)}
   #presets input{flex:1;min-width:120px}
   #save{border-color:var(--amber-deep)}
+  #view{flex:1;position:relative;display:flex;flex-direction:column;min-height:180px}
+  #booth{position:absolute;inset:0;width:100%;height:100%}
+  #flip{position:absolute;right:8px;top:8px}
   #stage{flex:1;width:100%;min-height:180px;touch-action:none;display:block;background:var(--panel-3) radial-gradient(ellipse at 50% 55%,rgba(232,165,88,.13),transparent 62%)}
   #mixer{grid-column:1/-1}
   #strips{display:flex;gap:7px;padding:9px 11px 11px;overflow-x:auto;align-items:stretch}
@@ -77,7 +80,7 @@
   @keyframes bob{to{transform:translateY(8px)}}
   #tip{position:fixed;width:min(330px,92vw);background:var(--panel-2);border:1px solid var(--amber-deep);padding:14px;border-radius:14px}
   #tip button{margin:10px 8px 0 0}
-  @media (max-width:900px){main.noL,main.noR,main.noL.noR{display:block}#app{height:auto}main{display:block}section{margin-bottom:8px}#stage{height:360px;flex:none}#strips{flex-wrap:wrap}footer{position:sticky;bottom:0;z-index:5}}
+  @media (max-width:900px){main.noL,main.noR,main.noL.noR{display:block}#app{height:auto}main{display:block}section{margin-bottom:8px}#view{flex:none}#stage{height:360px;flex:none}#strips{flex-wrap:wrap}footer{position:sticky;bottom:0;z-index:5}}
 </style>
 </head>
 <body>
@@ -86,14 +89,14 @@
 <main>
   <section id="music"><h2>Music</h2><div class="body">
     <label class="file">Upload your own music<input id="files" type="file" accept="audio/*" multiple hidden></label>
-    <button id="demo"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Play the guitar demo</button>
+    <button id="demo"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Play the Hood demo song</button>
     <div id="list"></div>
     <input id="url" type="text" placeholder="Direct audio link (.mp3)">
     <button id="addurl">Add link</button>
   </div></section>
 
   <section id="stagebox"><h2>Room, seen from above. Drag the speakers and subs.</h2><div id="presets"><label>Place <select id="place"></select></label><label>Where you sit <select id="spot"></select></label>
-    <input id="pname" type="text" placeholder="Name your preset" size="14"><button id="save">Save</button><button id="forget" hidden>Delete</button></div><canvas id="stage"></canvas></section>
+    <input id="pname" type="text" placeholder="Name your preset" size="14"><button id="save">Save</button><button id="forget" hidden>Delete</button></div><div id="view"><canvas id="stage"></canvas><canvas id="booth" hidden></canvas><button id="flip" hidden>Top view</button></div></section>
 
   <section id="gear"><h2>Speakers</h2><div class="body">
     <label>Speaker type<select id="type" style="width:100%"></select></label>
@@ -115,6 +118,8 @@
 <div id="tour"><div id="hole"></div><div id="arrow"></div><div id="tip"><div id="tiptext"></div><button id="tipnext">Next</button><button id="tipskip">Skip</button></div></div>
 
 <script src="guitar.js"></script>
+<script src="camera.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script>
 const $ = id => document.getElementById(id), say = t => $('status').textContent = t, audio = $('audio');
 $('home').onclick = () => location.href = 'index.html#home';
@@ -237,7 +242,8 @@ const mmss = s => Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 audio.ontimeupdate = () => { $('time').textContent = mmss(audio.currentTime); if(audio.duration) $('seek').value = audio.currentTime/audio.duration*1000; paint(); };
 $('seek').oninput = () => { if(audio.duration) audio.currentTime = $('seek').value/1000*audio.duration; };
 
-// One demo: a rock guitar riff (see guitar.js)
+// Two demos: the Hood song, and a rock guitar riff (see guitar.js)
+addSong('Hood (demo song)','hood.m4a');
 addSong('Guitar demo',null);
 $('demo').onclick = () => start(0);
 
@@ -334,7 +340,7 @@ $('track').onclick = async () => {
   build(); const v=$('cam'); $('track').disabled=true; let stream;
   try{
     say('Asking for the camera…');
-    stream = await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});
+    stream = await openCamera();
     // the preview must be on screen before it plays, or some tablets stall it
     v.srcObject = stream; v.classList.remove('off'); say('Camera allowed. Starting the picture…');
     await within(v.play(),10,'The camera picture');
@@ -455,6 +461,48 @@ $('help').onclick = () => { document.querySelectorAll('main>section.min h2 butto
 places(); spots(); arrange(); apply(); say('Put on your earbuds, then pick a song.'); draw();
 let seen=false; try{ seen=localStorage.getItem('toured'); }catch{}
 if(!seen) setTimeout(guide,300);
+</script>
+<script type="module">
+// The Easter egg: while the Hood song plays, look into the booth and he is there singing it
+const $ = id => document.getElementById(id), audio=$('audio'), canvas=$('booth'), flip=$('flip');
+let made, top=false;
+async function make(){
+  const [THREE,{buildRoom},{buildSinger,mouthAt}] = await Promise.all([import('three'),import('./rooms.js'),import('./singer.js')]);
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(60,1,.05,60); camera.rotation.order='YXZ';
+  const room=buildRoom(THREE,'Recording studio'), singer=buildSinger(THREE); scene.background=new THREE.Color(room.sky);
+  singer.group.position.set(0,0,-2.4); scene.add(room.group,singer.group,new THREE.HemisphereLight(0xfff2e0,0x302418,1.3));
+  const sun=new THREE.DirectionalLight(0xffe6c8,1.2); sun.position.set(2,4,2); scene.add(sun);
+  const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.5});
+  const cabinet=(w,h,d,y)=>{ const g=new THREE.Group(), add=(geo,m,py,pz)=>{ const o=new THREE.Mesh(geo,m); o.position.set(0,py,pz); g.add(o); return o; };
+    add(new THREE.BoxGeometry(w,h,d),mat(0x5a321f),y,0); add(new THREE.BoxGeometry(w*.9,h*.92,.02),mat(0x141112),y,d/2);
+    add(new THREE.TorusGeometry(w*.32,w*.05,10,32),mat(0x333036),y-h*.14,d/2+.02); add(new THREE.SphereGeometry(w*.12,16,10),mat(0x777a80),y-h*.14,d/2);
+    if(h>w*1.2) add(new THREE.TorusGeometry(w*.11,w*.03,10,24),mat(0x333036),y+h*.28,d/2+.02);
+    else add(new THREE.BoxGeometry(.001,.001,.001),mat(0),0,0);
+    scene.add(g); return g; };
+  const mains=[0,1].map(()=>{ const g=cabinet(.32,.52,.3,1.05); const stand=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.8,10),mat(0x222226)); stand.position.y=.4; g.add(stand); return g; });
+  const lows=[0,1].map(()=>cabinet(.55,.5,.5,.25));
+  return t=>{
+    const w=canvas.clientWidth,h=canvas.clientHeight; if(!w) return;
+    if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio())){ renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+    const place=(g,p,on)=>{ g.visible=on; g.position.set(p.x,0,p.z); g.rotation.y=Math.atan2(-p.x,-p.z); };
+    speakers.forEach((p,i)=>place(mains[i],p,true));
+    subs.forEach((p,i)=>place(lows[i],p,!!SUBS[$('sub').value] && i<+$('nsubs').value));
+    camera.position.set(head.x,1.55,head.z+.4); camera.rotation.set(head.pitch,-head.yaw,0);
+    if(!audio.paused) singer.animate(t,mouthAt(audio));
+    renderer.render(scene,camera);
+  };
+}
+let draw, loading=false;
+flip.onclick=()=>{ top=!top; flip.textContent=top?'See him sing':'Top view'; };
+function frame(t){
+  const his=/\/hood\.m4a$/.test(audio.src);
+  flip.hidden=!his; canvas.hidden=!his||top||!draw;
+  if(his && !draw && !loading){ loading=true; make().then(d=>draw=d).catch(err=>{ console.error(err); }); }
+  if(his && draw && !top) draw(t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>

@@ -74,7 +74,7 @@
   <button id="golive"><svg viewBox="0 0 320 190" aria-hidden="true"><path d="M60 120h200v30H60zM30 30h35v100H30zM255 30h35v100h-35zM60 20h200M75 20l30 60M245 20l-30 60"/><circle cx="47" cy="55" r="9"/><circle cx="47" cy="80" r="9"/><circle cx="47" cy="105" r="9"/><circle cx="272" cy="55" r="9"/><circle cx="272" cy="80" r="9"/><circle cx="272" cy="105" r="9"/><circle cx="160" cy="75" r="12"/><path d="M160 87v33M80 170h30M145 170h30M210 170h30"/></svg><b>Live Stage</b>See the speakers in 3D and hear them as you turn</button>
 </div>
 <div id="panel" class="box">
-  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 11</b>
+  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 12</b>
   <div id="status">Loading 3D scene…</div>
   <button id="start">◉ Start head tracking</button><div id="hint">⬆ Tap here so the room follows your head</div><button id="center">Recenter (C)</button><button id="full">Full screen (F)</button><button id="openlib">Objects / Upload</button>
   <label>Turn sensitivity <span id="gv">3.0</span>×<input id="gain" type="range" min="1" max="6" step="0.5" value="3"></label>
@@ -102,6 +102,7 @@
 <div id="edit" class="box"><b id="selname"></b><br>
   <button data-a="big">Bigger</button><button data-a="small">Smaller</button><button data-a="left">Turn ⟲</button><button data-a="right">Turn ⟳</button><button data-a="tip">Tip over</button><button data-a="near">Closer</button><button data-a="far">Farther</button><button data-a="spin">Spin</button><button data-a="copy">Copy</button><button data-a="del">Delete</button><button data-a="done">Done</button>
 </div>
+<script src="camera.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 
 <script type="module">
@@ -371,7 +372,7 @@ $('start').onclick = async () => {
   $('start').disabled = true; $('hint').hidden = true;
   try{
     say('Asking for the camera…');
-    video.srcObject = await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});
+    video.srcObject = await openCamera();
     video.style.display = 'block'; await Promise.race([video.play(), new Promise((_,no)=>setTimeout(()=>no(new Error('the camera picture did not start. Please try again.')),10000))]);
     say('Loading face tracker…');
     const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
