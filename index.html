@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Head Tracked 3D Viewer</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#05070d;color:#e8ecf5;font:14px/1.45 system-ui,sans-serif}
+  canvas{display:block;touch-action:none}
+  button{font:inherit;min-height:36px}
+  #panel,#lib{max-height:calc(100% - 90px);overflow:auto}
+  #lib{top:12px;right:12px;width:290px;display:none}
+  #lib input[type=search]{width:100%;box-sizing:border-box;padding:8px;border-radius:6px;border:1px solid #2b3552;background:#0b1020;color:inherit;font:inherit}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+  .grid button{margin:0;background:#1b2440}
+  .grid img{width:100%;display:block}
+  #edit{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);display:none;width:max-content;max-width:92%;text-align:center}
+  #toggle{position:fixed;left:12px;bottom:12px;opacity:.75}
+  #bar{position:fixed;left:12px;bottom:58px}
+  #bar button,.big{display:block;font:600 17px system-ui,sans-serif;padding:12px 16px}
+  .big{background:#1f9d6b;border-radius:8px;text-align:center;margin:8px 0;cursor:pointer}
+  #file{display:none}
+  a{color:#9ab4ff}
+  #min{min-width:36px}
+  #panel.mini{width:auto}
+  #panel.mini>:not(#min){display:none}
+  /* room for a host's banner along the bottom */
+  :root{--lift:0px}
+  #dir{bottom:calc(14px + var(--lift))} #toggle{bottom:calc(12px + var(--lift))} #cam{bottom:calc(12px + var(--lift))}
+  #bar{bottom:calc(58px + var(--lift))} #edit{bottom:calc(120px + var(--lift))}
+  #panel,#lib{max-height:calc(100% - 140px - var(--lift))}
+  .box{position:fixed;background:rgba(12,16,28,.85);border:1px solid #2b3552;border-radius:10px;padding:10px 12px}
+  #panel{top:12px;left:12px;width:270px}
+  button{background:#3d6bff;color:#fff;border:0;border-radius:6px;padding:7px 10px;margin:3px 3px 3px 0;cursor:pointer}
+  label{display:block;margin-top:6px} input[type=range]{width:100%}
+  #cam{position:fixed;right:12px;bottom:12px;width:180px;touch-action:none;cursor:move;z-index:5;transform:scaleX(-1);border-radius:10px;border:1px solid #2b3552;display:none}
+  #dir{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap}
+</style>
+</head>
+<body>
+<style>
+  #splash{position:fixed;inset:0;z-index:20;background:#000;display:flex;align-items:center;justify-content:center;animation:gone .6s ease 3.2s forwards;cursor:pointer}
+  #splash .logo{position:relative;width:min(55vmin,300px);aspect-ratio:1;animation:arrive 1.4s cubic-bezier(.2,.8,.2,1) both, glow 1.6s ease-in-out 1.4s 2}
+  #splash img{width:100%;height:100%;object-fit:contain;-webkit-mask:radial-gradient(closest-side,#000 98%,transparent);mask:radial-gradient(closest-side,#000 98%,transparent)}
+  #splash .logo::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 40%,rgba(150,220,255,.75) 50%,transparent 60%) 150% 0/300% 100% no-repeat;mix-blend-mode:overlay;animation:shine 1.1s ease 1.3s forwards}
+  #splash .ring{position:absolute;width:min(55vmin,300px);aspect-ratio:1;border:2px solid #2e9bff;border-radius:50%;opacity:0;animation:ring 1.4s ease-out 1s forwards}
+  @keyframes arrive{from{opacity:0;transform:perspective(700px) rotateY(-180deg) scale(.25)}to{opacity:1;transform:perspective(700px) rotateY(0) scale(1)}}
+  @keyframes glow{50%{filter:drop-shadow(0 0 28px #2e9bff) brightness(1.2)}}
+  @keyframes shine{to{background-position:-50% 0}}
+  @keyframes ring{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(2)}}
+  @keyframes gone{to{opacity:0;visibility:hidden}}
+</style>
+<div id="splash" onclick="this.remove()"><div class="ring"></div><div class="logo"><img alt="Creator logo" src="data:image/jpeg;base64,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"></div></div>
+<div id="panel" class="box">
+  <button id="min" aria-label="Minimize menu">–</button> <b>Head Tracked 3D Viewer · Version 4</b>
+  <div id="status">Loading 3D scene…</div>
+  <button id="start">Start camera</button><button id="center">Recenter (C)</button><button id="full">Full screen (F)</button><button id="openlib">Objects / Upload</button>
+  <label>Turn sensitivity <span id="gv">3.0</span>×<input id="gain" type="range" min="1" max="6" step="0.5" value="3"></label>
+  <label>Lean zoom <input id="zoom" type="range" min="0" max="3" step="0.25" value="1.5"></label>
+  <label>Movement strength <input id="move" type="range" min="1" max="4" step="0.25" value="2"></label>
+  <small>Drag your camera picture to move it; double-tap it to change its size.</small><br>
+  <small>Tap an object to select it, drag to move it. Without the camera, drag empty space to look around. Video stays on your device.</small>
+</div>
+<div id="dir" class="box">Looking: ahead</div>
+<video id="cam" playsinline muted></video>
+<button id="toggle">Hide / show menus</button>
+<div id="lib" class="box">
+  <b>Objects</b> <button id="closelib">Close</button>
+  <label class="big" for="file">⬆ Upload a 3D model</label>
+  <input id="file" type="file" multiple>
+  <small>.glb, .stl or .obj. For .gltf, select its .bin and image files too.</small>
+  <div class="grid" id="builtins"></div>
+  <p><b>Search online library</b></p>
+  <input id="q" type="search" placeholder="chair, plant, barrel… then press Enter">
+  <div id="found" class="grid"></div>
+  <small id="libmsg"></small><br>
+  <small>Powered by <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a></small><br>
+  <button id="clear">Remove all objects</button><button id="demo">Hide demo shapes</button>
+</div>
+<div id="edit" class="box"><b id="selname"></b><br>
+  <button data-a="big">Bigger</button><button data-a="small">Smaller</button><button data-a="left">Turn ⟲</button><button data-a="right">Turn ⟳</button><button data-a="tip">Tip over</button><button data-a="near">Closer</button><button data-a="far">Farther</button><button data-a="spin">Spin</button><button data-a="copy">Copy</button><button data-a="del">Delete</button><button data-a="done">Done</button>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const lift = location.hostname.endsWith('tiiny.site') ? 90 : 0;
+document.documentElement.style.setProperty('--lift', lift+'px');
+const say = t => $('status').textContent = t;
+let THREE;
+try { THREE = await import('three'); }
+catch { say('Could not load the 3D library. Check your internet connection and reload.'); throw new Error('three failed'); }
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070d);
+const camera = new THREE.PerspectiveCamera();
+const world = new THREE.Group(); world.matrixAutoUpdate = false; scene.add(world);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x223355, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(20,40,50); scene.add(sun);
+
+// Units: the screen is 10 units tall (about 20 cm), so 1 unit is about 2 cm.
+const H = 10, CENTER = new THREE.Vector3(0,0,30), R = 70;
+
+function label(text, color){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const g = c.getContext('2d'); g.font = 'bold 84px system-ui,sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle = color; g.fillText(text,256,64);
+  return new THREE.Mesh(new THREE.PlaneGeometry(28,7), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,side:THREE.DoubleSide}));
+}
+const demo = new THREE.Group(); world.add(demo);
+// Six grid walls around the viewer, each with its own color and name
+[['FRONT',0x4d7cff,[0,0,-1]],['BEHIND',0xff5c8a,[0,0,1]],['LEFT',0x35d0a0,[-1,0,0]],
+ ['RIGHT',0xffb020,[1,0,0]],['UP',0xb37bff,[0,1,0]],['DOWN',0x55c8e8,[0,-1,0]]].forEach(([name,col,d])=>{
+  const dir = new THREE.Vector3(...d);
+  const grid = new THREE.GridHelper(R*2, 20, col, col);
+  grid.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir);
+  grid.position.copy(CENTER).addScaledVector(dir,R); world.add(grid);
+  const l = label(name, '#'+col.toString(16).padStart(6,'0'));
+  l.position.copy(CENTER).addScaledVector(dir,R-2);
+  if (d[1]) l.rotation.x = d[1]*Math.PI/2; else l.lookAt(CENTER);
+  world.add(l);
+  // shapes clustered on each side
+  for(let i=0;i<10;i++){
+    const geo = [new THREE.IcosahedronGeometry(3),new THREE.BoxGeometry(4,4,4),new THREE.TorusGeometry(2.6,1,12,32)][i%3];
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:col,roughness:.35,metalness:.2}));
+    const a = i/10*Math.PI*2, side = new THREE.Vector3(d[1]?1:0, d[1]?0:1, 0), side2 = new THREE.Vector3().crossVectors(dir,side);
+    m.position.copy(CENTER).addScaledVector(dir, 40+(i%4)*5).addScaledVector(side,Math.cos(a)*24).addScaledVector(side2,Math.sin(a)*24);
+    m.userData.spin = .2+(i%5)*.1; demo.add(m);
+  }
+});
+// Depth objects near the screen, where the window effect is strongest
+for(let i=0;i<14;i++){
+  const z = 6 - i*2.2, x = Math.sin(i*2.4)*8, y = Math.cos(i*1.7)*4;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(.7,24,16), new THREE.MeshStandardMaterial({color:new THREE.Color().setHSL(i/14,.8,.6)}));
+  ball.position.set(x,y,z); demo.add(ball);
+  demo.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,y,z),new THREE.Vector3(x,y,-40)]),
+    new THREE.LineBasicMaterial({color:0x6678aa})));
+}
+
+const target = {x:0,y:0,z:30,yaw:0,pitch:0,zoom:1}, now = {...target};
+let raw = null, zero = null, tracking = false, gain = 3, last = performance.now();
+$('gain').oninput = e => { gain = +e.target.value; $('gv').textContent = gain.toFixed(1); };
+const recenter = () => { if(raw) zero = {...raw}; };
+const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$('center').onclick = recenter; $('full').onclick = full;
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if(e.target.tagName==='INPUT') return; if(k==='c') recenter(); if(k==='f') full();
+  if(k==='h') for(const id of ['panel','dir','cam']) $(id).style.visibility = $(id).style.visibility ? '' : 'hidden';
+});
+// ---------- Objects ----------
+const items = new THREE.Group(); world.add(items);
+let selected = null, outline = null, drag = null;
+const mat = c => new THREE.MeshStandardMaterial({color:c,roughness:.45,metalness:.15});
+function part(g, geo, color, x=0, y=0, z=0){ const m = new THREE.Mesh(geo, mat(color)); m.position.set(x,y,z); g.add(m); return m; }
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d), ball=r=>new THREE.SphereGeometry(r,28,18),
+  cyl=(a,b,h,n=28)=>new THREE.CylinderGeometry(a,b,h,n);
+const builtins = {
+  Cube:g=>part(g,box(3,3,3),0x4d7cff),
+  Ball:g=>part(g,ball(2),0xff5c8a),
+  Donut:g=>part(g,new THREE.TorusGeometry(2,.8,18,40),0xffb020),
+  Knot:g=>part(g,new THREE.TorusKnotGeometry(1.6,.5,120,16),0xb37bff),
+  Tree:g=>{part(g,cyl(.4,.5,2),0x8a5a33,0,1,0); [0,1,2].forEach(i=>part(g,cyl(0,2-i*.4,2),0x2faa5c,0,2.6+i,0));},
+  House:g=>{part(g,box(4,2.6,3),0xe8d3a8,0,1.3,0); part(g,cyl(0,3.1,2,4),0xc0453a,0,3.6,0).rotation.y=Math.PI/4; part(g,box(.8,1.5,.1),0x6b4226,0,.75,1.53);},
+  Car:g=>{part(g,box(5,1.2,2.4),0xe23d3d,0,1,0); part(g,box(2.6,1,2.2),0x9fd4ff,-.2,2.1,0);
+    for(const x of [-1.6,1.6]) for(const z of [-1.25,1.25]) part(g,cyl(.65,.65,.4),0x222222,x,.6,z).rotation.x=Math.PI/2;},
+  Rocket:g=>{part(g,cyl(1,1,4),0xe8ecf5,0,2.6,0); part(g,cyl(0,1,1.8),0xe23d3d,0,5.5,0); part(g,ball(.45),0x55c8e8,0,3.4,.95);
+    for(let i=0;i<3;i++){const f=new THREE.Group(); f.rotation.y=i*Math.PI*2/3; part(f,box(.2,1.6,1.2),0xe23d3d,0,.8,1.3); g.add(f);}},
+  Robot:g=>{part(g,box(2.2,2.4,1.4),0x8fa0b8,0,2.6,0); part(g,box(1.6,1.3,1.2),0xc5d0e0,0,4.6,0);
+    for(const x of [-.4,.4]) part(g,ball(.2),0x35d0a0,x,4.7,.62);
+    for(const x of [-1.5,1.5]) part(g,box(.5,2,.5),0x6d7d96,x,2.7,0);
+    for(const x of [-.6,.6]) part(g,box(.6,1.4,.6),0x6d7d96,x,.7,0);},
+  Planet:g=>{part(g,ball(2),0xd9a066); part(g,new THREE.TorusGeometry(3.1,.35,2,64),0xf0dfc0).rotation.x=1.25;},
+};
+
+// Put a new object straight ahead of wherever you are looking
+function add(model, name, size=5){
+  const bounds = new THREE.Box3().setFromObject(model);
+  if(bounds.isEmpty()) throw new Error('no visible geometry');
+  const s = size/Math.max(...bounds.getSize(new THREE.Vector3()).toArray());
+  const mid = bounds.getCenter(new THREE.Vector3());
+  const inner = new THREE.Group(); inner.add(model); inner.scale.setScalar(s); inner.position.copy(mid).multiplyScalar(-s);
+  const obj = new THREE.Group(); obj.add(inner); obj.name = name;
+  obj.position.set((items.children.length%3-1)*2, 0, -5).applyMatrix4(world.matrix.clone().invert());
+  obj.rotation.set(0, -Math.max(-Math.PI,Math.min(Math.PI,now.yaw*gain)), 0, 'YXZ');
+  items.add(obj); select(obj);
+  $('lib').style.display = 'none'; // close the menu so the new object is visible
+}
+function select(o){
+  if(outline){ world.remove(outline); outline.dispose(); outline=null; }
+  selected = o; $('edit').style.display = o ? 'block' : 'none';
+  if(o){ $('selname').textContent = o.name; outline = new THREE.BoxHelper(o,0xffffff); world.add(outline); refresh(); }
+}
+function refresh(){ // the box is measured without the world rotation
+  if(!outline) return;
+  const b = new THREE.Box3().setFromObject(selected).applyMatrix4(world.matrixWorld.clone().invert());
+  const c = b.getCenter(new THREE.Vector3()), d = b.getSize(new THREE.Vector3()), v = outline.geometry.attributes.position;
+  const x=d.x/2,y=d.y/2,z=d.z/2;
+  [[x,y,z],[-x,y,z],[-x,-y,z],[x,-y,z],[x,y,-z],[-x,y,-z],[-x,-y,-z],[x,-y,-z]].forEach((p,i)=>v.setXYZ(i,c.x+p[0],c.y+p[1],c.z+p[2]));
+  v.needsUpdate = true;
+}
+
+const ray = new THREE.Raycaster(), el = renderer.domElement;
+const aim = e => ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1, 1-e.clientY/innerHeight*2), camera);
+el.addEventListener('pointerdown', e => {
+  if(drag) return;
+  aim(e);
+  let hit = ray.intersectObjects(items.children, true)[0];
+  drag = {id:e.pointerId, x:e.clientX, y:e.clientY, yaw:target.yaw, pitch:target.pitch};
+  if(hit){
+    let o = hit.object; while(o.parent !== items) o = o.parent;
+    select(o);
+    drag.obj = o;
+    const p = o.getWorldPosition(new THREE.Vector3());
+    drag.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0,0,1), hit.point);
+    drag.offset = p.sub(hit.point);
+  } else select(null);
+  el.setPointerCapture(e.pointerId);
+});
+el.addEventListener('pointermove', e => {
+  if(!drag || e.pointerId !== drag.id) return;
+  if(drag.obj){
+    aim(e);
+    const p = ray.ray.intersectPlane(drag.plane, new THREE.Vector3());
+    if(p){ drag.obj.position.copy(p.add(drag.offset).applyMatrix4(world.matrix.clone().invert())); refresh(); }
+  } else if(!tracking){
+    target.yaw = drag.yaw - (e.clientX-drag.x)/innerWidth*2;
+    target.pitch = Math.max(-.5, Math.min(.5, drag.pitch + (e.clientY-drag.y)/innerHeight));
+  }
+});
+const drop = e => { if(drag && e.pointerId===drag.id) drag = null; };
+el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop);
+
+$('edit').onclick = e => {
+  const a = e.target.dataset.a, o = selected; if(!a || !o) return;
+  if(a==='big') o.scale.multiplyScalar(1.2);
+  if(a==='small') o.scale.multiplyScalar(1/1.2);
+  if(a==='left') o.rotation.y -= Math.PI/8;
+  if(a==='right') o.rotation.y += Math.PI/8;
+  if(a==='tip') o.rotation.x += Math.PI/8;
+  if(a==='near'||a==='far'){ // move along your line of sight
+    const p = o.position.clone().applyMatrix4(world.matrix), eye = camera.position;
+    p.sub(eye).multiplyScalar(a==='near'?.85:1.18).add(eye);
+    o.position.copy(p.applyMatrix4(world.matrix.clone().invert()));
+  }
+  if(a==='spin') o.userData.spinning = !o.userData.spinning;
+  if(a==='copy'){ const c = o.clone(); c.userData = {}; c.position.x += 3; items.add(c); select(c); return; }
+  if(a==='del'){ items.remove(o); select(null); return; }
+  if(a==='done'){ select(null); return; }
+  refresh();
+};
+
+for(const [name,make] of Object.entries(builtins)){
+  const b = document.createElement('button'); b.textContent = name;
+  b.onclick = () => { const g = new THREE.Group(); make(g); add(g,name); };
+  $('builtins').appendChild(b);
+}
+$('min').onclick = () => { const m = $('panel').classList.toggle('mini');
+  $('min').textContent = m ? '☰ Menu' : '–'; if(m) $('lib').style.display = 'none'; };
+$('openlib').onclick = () => $('lib').style.display = 'block';
+$('closelib').onclick = () => $('lib').style.display = 'none';
+$('clear').onclick = () => { select(null); items.clear(); };
+$('demo').onclick = () => { demo.visible = !demo.visible; $('demo').textContent = (demo.visible?'Hide':'Show')+' demo shapes'; };
+$('toggle').onclick = () => { for(const id of ['panel','dir','cam','lib','edit']) $(id).style.visibility = $(id).style.visibility ? '' : 'hidden'; };
+
+// ---------- Loading models (uploads and online) ----------
+const msg = t => $('libmsg').textContent = t;
+async function gltfLoader(manager){
+  const [{GLTFLoader},{DRACOLoader},{MeshoptDecoder}] = await Promise.all(['loaders/GLTFLoader.js','loaders/DRACOLoader.js','libs/meshopt_decoder.module.js'].map(f=>import('three/addons/'+f)));
+  return new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder)
+    .setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/'));
+}
+$('file').onchange = async e => {
+  const files = [...e.target.files], main = files.find(f=>/\.(glb|gltf|stl|obj)$/i.test(f.name));
+  if(!main){ msg('Choose a .glb, .gltf, .stl or .obj file.'); return; }
+  msg('Loading '+main.name+'…');
+  const urls = new Map(files.map(f=>[f.name.toLowerCase(), URL.createObjectURL(f)]));
+  try{
+    const ext = main.name.split('.').pop().toLowerCase();
+    let model;
+    if(ext==='stl'){
+      const {STLLoader} = await import('three/addons/loaders/STLLoader.js');
+      const geo = new STLLoader().parse(await main.arrayBuffer());
+      model = new THREE.Mesh(geo, mat(0xc5d0e0)); model.rotation.x = -Math.PI/2;
+    } else if(ext==='obj'){
+      const {OBJLoader} = await import('three/addons/loaders/OBJLoader.js');
+      model = new OBJLoader().parse(await main.text());
+      model.traverse(o=>{ if(o.isMesh) o.material = mat(0xc5d0e0); });
+    } else {
+      const manager = new THREE.LoadingManager();
+      manager.setURLModifier(u => urls.get(decodeURIComponent(u.split('/').pop()).toLowerCase()) || u);
+      model = (await (await gltfLoader(manager)).loadAsync(urls.get(main.name.toLowerCase()))).scene;
+    }
+    add(model, main.name); msg('Added '+main.name);
+  }catch(err){ msg('Could not load that file: '+err.message); }
+  e.target.value = '';
+};
+
+let catalog;
+const getJSON = async u => { const r = await fetch(u); if(!r.ok) throw new Error(r.status); return r.json(); };
+$('q').onkeydown = e => { if(e.key==='Enter') search(); };
+$('q').onsearch = () => search();
+async function search(){
+  const words = $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  msg('Searching…');
+  try{ catalog ||= Object.entries(await getJSON('https://api.polyhaven.com/assets?type=models')); }
+  catch{ msg('Could not reach the online library.'); return; }
+  const hits = catalog.filter(([id,a]) => { const text = [id,a.name,...(a.tags||[]),...(a.categories||[])].join(' ').toLowerCase(); return words.every(w=>text.includes(w)); });
+  $('found').textContent = '';
+  for(const [id,a] of hits.slice(0,30)){
+    const b = document.createElement('button'), img = new Image();
+    img.src = a.thumbnail_url || `https://cdn.polyhaven.com/asset_img/thumbs/${id}.png?height=128`; img.alt=''; img.loading='lazy';
+    b.append(img, a.name); b.onclick = () => online(id, a.name); $('found').appendChild(b);
+  }
+  msg(hits.length ? `${hits.length} found${hits.length>30?', showing 30':''}. Tap one to add it.` : 'Nothing found. Try another word.');
+}
+async function online(id, name){
+  msg('Downloading '+name+'…');
+  try{
+    const entry = (await getJSON('https://api.polyhaven.com/files/'+id)).gltf['1k'].gltf;
+    const map = new Map(Object.entries(entry.include||{}).map(([path,f])=>[new URL(path,entry.url).href, f.url]));
+    const manager = new THREE.LoadingManager(); manager.setURLModifier(u => map.get(u) || u);
+    add((await (await gltfLoader(manager)).loadAsync(entry.url)).scene, name); msg('Added '+name);
+  }catch(err){ msg('Could not load '+name+'. Try another one.'); console.error(err); }
+}
+addEventListener('keydown', e => { if((e.key==='Delete'||e.key==='Backspace') && selected && e.target===document.body){ items.remove(selected); select(null); } });
+function resize(){ renderer.setSize(innerWidth,innerHeight); }
+addEventListener('resize', resize); resize();
+
+let landmarker;
+// Camera picture: drag to move, double-tap to resize
+{ const v = $('cam'); let grab = null, lastTap = 0, size = 0;
+  const place = (x,y) => { v.style.left = Math.max(0,Math.min(innerWidth-v.offsetWidth,x))+'px'; v.style.top = Math.max(0,Math.min(innerHeight-lift-v.offsetHeight,y))+'px'; v.style.right = v.style.bottom = 'auto'; };
+  v.addEventListener('pointerdown', e => { e.preventDefault(); const r = v.getBoundingClientRect(); grab = {x:e.clientX-r.left, y:e.clientY-r.top}; v.setPointerCapture(e.pointerId);
+    if(e.timeStamp-lastTap < 350){ size = (size+1)%3; v.style.width = [180,280,120][size]+'px'; place(r.left,r.top); } lastTap = e.timeStamp; });
+  v.addEventListener('pointermove', e => { if(grab) place(e.clientX-grab.x, e.clientY-grab.y); });
+  for(const n of ['pointerup','pointercancel']) v.addEventListener(n, () => grab = null);
+}
+const video = $('cam');
+$('start').onclick = async () => {
+  $('start').disabled = true;
+  try{
+    say('Asking for the camera…');
+    video.srcObject = await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});
+    await video.play(); video.style.display = 'block';
+    say('Loading face tracker…');
+    const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const {FaceLandmarker, FilesetResolver} = await import(base+'/vision_bundle.mjs');
+    landmarker = await FaceLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(base+'/wasm'), {
+      baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},
+      runningMode:'VIDEO', numFaces:1, outputFacialTransformationMatrixes:true});
+    tracking = true; say('Look at the middle of the screen…');
+  }catch(err){
+    say('Could not start: ' + (err.name==='NotAllowedError' ? 'camera permission was blocked.' : err.message || err.name));
+    video.srcObject?.getTracks().forEach(t=>t.stop()); video.style.display='none';
+    $('start').disabled = false;
+  }
+};
+
+let lastFrame = -1;
+function track(t){
+  if(!tracking || video.currentTime === lastFrame) return;
+  lastFrame = video.currentTime;
+  const r = landmarker.detectForVideo(video, t);
+  if(!r.faceLandmarks.length){ say('Face not found. Face the camera.'); return; }
+  say('Tracking your head ✓');
+  const p = r.faceLandmarks[0], m = r.facialTransformationMatrixes[0].data;
+  const yaw = Math.atan2(-m[8], m[10]), pitch = Math.atan2(m[9], m[10]); // right and up are positive
+  const vw = video.videoWidth, vh = video.videoHeight, f = vw/2/Math.tan(30*Math.PI/180);
+  const a = p[468], b = p[473]; // irises
+  const eyes = Math.hypot((a.x-b.x)*vw, (a.y-b.y)*vh) / Math.max(.5, Math.cos(yaw));
+  const dist = f*6.3/eyes; // cm, assumes 6.3 cm between the eyes
+  raw = {yaw,pitch,dist}; zero ||= {...raw};
+  const xcm = (.5-(a.x+b.x)/2)*vw/f*dist, ycm = 11 + (.5-(a.y+b.y)/2)*vh/f*dist; // webcam about 11 cm above screen center
+  target.x = xcm/2; target.y = ycm/2; target.z = Math.min(60, Math.max(12, dist/2));
+  target.zoom = zero.dist/dist; target.yaw = yaw-zero.yaw; target.pitch = pitch-zero.pitch;
+}
+
+const M = new THREE.Matrix4(), T = new THREE.Matrix4();
+renderer.setAnimationLoop(t => {
+  const dt = Math.min(.1,(t-last)/1000); last = t;
+  track(t);
+  const k = 1-Math.exp(-dt*12);
+  for(const key in now) now[key] += (target[key]-now[key])*k;
+
+  // Off-axis projection: the screen is a window and the camera sits at your eyes
+  const W = H*innerWidth/innerHeight, n = .5, s = n/now.z;
+  const move = +$('move').value, ex = now.x*move, ey = now.y*move;
+  camera.position.set(ex,ey,now.z);
+  camera.projectionMatrix.makePerspective((-W/2-ex)*s,(W/2-ex)*s,(H/2-ey)*s,(-H/2-ey)*s,n,500);
+  // Lean in to zoom in, lean back to zoom out
+  const zoom = Math.max(.4, Math.min(3.5, now.zoom ** +$('zoom').value)), P = camera.projectionMatrix.elements;
+  for(const i of [0,8,5,9]) P[i] *= zoom;
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+
+  // Turning your head swings the world around your eyes
+  const yaw = Math.max(-Math.PI, Math.min(Math.PI, now.yaw*gain));
+  const pitch = Math.max(-1.55, Math.min(1.55, now.pitch*gain));
+  M.makeTranslation(ex,ey,now.z).multiply(T.makeRotationFromEuler(new THREE.Euler(-pitch,yaw,0,'XYZ')))
+   .multiply(T.makeTranslation(-ex,-ey,-now.z));
+  world.matrix.copy(M); world.matrixWorldNeedsUpdate = true;
+  items.children.forEach(o => { if(o.userData.spinning) o.rotation.y += dt; });
+  if(selected?.userData.spinning) refresh();
+  demo.children.forEach(o => { if(o.userData.spin){ o.rotation.x += dt*o.userData.spin; o.rotation.y += dt*o.userData.spin; } });
+
+  const deg = v => Math.round(v*180/Math.PI), parts = [];
+  if(Math.abs(yaw)>.2) parts.push(`${yaw>0?'right':'left'} ${Math.abs(deg(yaw))}°`);
+  if(Math.abs(pitch)>.2) parts.push(`${pitch>0?'up':'down'} ${Math.abs(deg(pitch))}°`);
+  $('dir').textContent = 'Looking: ' + (parts.join(', ') || 'ahead');
+  renderer.render(scene,camera);
+});
+say('Ready. Press Start camera.');
+</script>
+</body>
+</html>
