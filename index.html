@@ -41,6 +41,9 @@
   button:active{background:#eee!important;color:#000!important}
   input[type=range]{accent-color:#ddd}
   a{color:#fff}
+  #start{background:#eee!important;color:#000!important;font-weight:600}
+  #hint{margin:2px 0 6px;font-weight:600;animation:bob .7s ease-in-out infinite alternate}
+  @keyframes bob{to{transform:translateY(5px)}}
   #cam{border-color:#888;border-radius:2px}
   #choose{position:fixed;inset:0;z-index:15;background:#000;display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:center;align-content:center;padding:20px;overflow:auto}
   #choose h1{width:100%;text-align:center;font-weight:400;margin:0}
@@ -70,9 +73,9 @@
   <button id="gostudio"><svg viewBox="0 0 320 190" aria-hidden="true"><path d="M20 20h60v110H20zM240 20h60v110h-60z"/><circle cx="50" cy="55" r="14"/><circle cx="50" cy="100" r="22"/><circle cx="270" cy="55" r="14"/><circle cx="270" cy="100" r="22"/><path d="M70 140h180l15 40H55zM110 148v24M140 148v24M170 148v24M200 148v24M102 154h16M132 166h16M162 152h16M192 162h16M115 40h90v55h-90zM125 70l12-14 12 22 12-30 12 24 12-10"/></svg><b>Sound Studio</b>Place speakers and subs, then listen with your head</button>
 </div>
 <div id="panel" class="box">
-  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 5</b>
+  <button id="tohome">Home</button> <button id="min" aria-label="Minimize menu">–</button> <b>3D Studio · Version 6</b>
   <div id="status">Loading 3D scene…</div>
-  <button id="start">Start camera</button><button id="center">Recenter (C)</button><button id="full">Full screen (F)</button><button id="openlib">Objects / Upload</button>
+  <button id="start">◉ Start head tracking</button><div id="hint">⬆ Tap here so the room follows your head</div><button id="center">Recenter (C)</button><button id="full">Full screen (F)</button><button id="openlib">Objects / Upload</button>
   <label>Turn sensitivity <span id="gv">3.0</span>×<input id="gain" type="range" min="1" max="6" step="0.5" value="3"></label>
   <label>Lean zoom <input id="zoom" type="range" min="0" max="3" step="0.25" value="1.5"></label>
   <label>Movement strength <input id="move" type="range" min="1" max="4" step="0.25" value="2"></label>
@@ -363,7 +366,7 @@ let landmarker;
 }
 const video = $('cam');
 $('start').onclick = async () => {
-  $('start').disabled = true;
+  $('start').disabled = true; $('hint').hidden = true;
   try{
     say('Asking for the camera…');
     video.srcObject = await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});
@@ -434,7 +437,7 @@ renderer.setAnimationLoop(t => {
   $('dir').textContent = 'Looking: ' + (parts.join(', ') || 'ahead');
   renderer.render(scene,camera);
 });
-say('Ready. Press Start camera.');
+say('Ready. Tap Start head tracking.');
 </script>
 </body>
 </html>

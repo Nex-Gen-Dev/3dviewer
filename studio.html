@@ -26,6 +26,21 @@
   #stagebox{display:flex;flex-direction:column}
   #stage{flex:1;width:100%;min-height:200px;touch-action:none;display:block}
   #mixer{grid-column:1/-1}
+  header{flex-wrap:wrap}
+  #track{background:#eee;color:#000;font-weight:600}
+  #presets{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px;border-bottom:1px solid #444;align-items:center}
+  h2{display:flex;justify-content:space-between;align-items:center;gap:6px}
+  h2 button{min-height:26px;padding:0 10px}
+  section.min>:not(h2){display:none!important}
+  main>section.min:not(#mixer) h2{font-size:0;justify-content:center}
+  main>section.min h2 button{font-size:14px}
+  main.noL{grid-template-columns:48px 1fr 260px} main.noR{grid-template-columns:260px 1fr 48px} main.noL.noR{grid-template-columns:48px 1fr 48px}
+  #tour{position:fixed;inset:0;z-index:30;display:none}
+  #hole{position:fixed;border:3px solid #fff;box-shadow:0 0 0 200vmax rgba(0,0,0,.72)}
+  #arrow{position:fixed;font-size:44px;line-height:1;width:44px;text-align:center;animation:bob .7s ease-in-out infinite alternate}
+  @keyframes bob{to{transform:translateY(8px)}}
+  #tip{position:fixed;width:min(330px,92vw);background:#eee;color:#000;padding:14px;border-radius:3px}
+  #tip button{background:#222;margin:10px 8px 0 0}
   #strips{display:flex;gap:6px;padding:8px;overflow-x:auto;align-items:stretch}
   .strip{border:1px solid #444;background:#1a1a1a;width:86px;flex:none;text-align:center;padding:4px}
   .strip input{writing-mode:vertical-lr;direction:rtl;height:110px;width:36px;accent-color:#ddd}
@@ -35,14 +50,14 @@
   #seek{flex:1}
   #yt iframe{width:100%;aspect-ratio:16/9;border:0}
   #cam{width:100%;transform:scaleX(-1);display:none}
-  @media (max-width:860px){#app{height:auto}main{display:block}section{margin-bottom:6px}#stage{height:360px;flex:none}}
+  @media (max-width:860px){main.noL,main.noR{display:block}#app{height:auto}main{display:block}section{margin-bottom:6px}#stage{height:360px;flex:none}}
 </style>
 </head>
 <body>
 <div id="app">
-<header><button id="home">◀ Home</button><b>Sound Studio</b><span id="status">Put on your earbuds, then pick a song.</span></header>
+<header><button id="home">◀ Home</button><b>Sound Studio</b><span id="status">Put on your earbuds, then pick a song.</span><button id="track">◉ Start head tracking</button><button id="center">Recenter</button><button id="help">? Guide</button></header>
 <main>
-  <section><h2>Music</h2><div class="body">
+  <section id="music"><h2>Music</h2><div class="body">
     <label class="file">Add songs from this device<input id="files" type="file" accept="audio/*" multiple hidden></label>
     <button id="demo">Play the demo tune</button>
     <div id="list"></div>
@@ -54,18 +69,17 @@
     <div id="yt"></div>
   </div></section>
 
-  <section id="stagebox"><h2>Room, seen from above. Drag the speakers and subs.</h2><canvas id="stage"></canvas></section>
+  <section id="stagebox"><h2>Room, seen from above. Drag the speakers and subs.</h2><div id="presets"><label>Place <select id="place"></select></label><label>Where you sit <select id="spot"></select></label>
+    <input id="pname" type="text" placeholder="Name your preset" size="14"><button id="save">Save</button><button id="forget" hidden>Delete</button></div><canvas id="stage"></canvas></section>
 
-  <section><h2>Speakers</h2><div class="body">
+  <section id="gear"><h2>Speakers</h2><div class="body">
     <label>Speaker type<select id="type" style="width:100%"></select></label>
     <label>Angle apart <span id="angleV"></span><input id="angle" type="range" min="20" max="180" value="60" style="width:100%"></label>
-    <label>Distance <span id="distV"></span><input id="dist" type="range" min="1" max="6" step="0.1" value="2.4" style="width:100%"></label>
+    <label>Distance <span id="distV"></span><input id="dist" type="range" min="1" max="14" step="0.1" value="2.4" style="width:100%"></label>
     <label>Subwoofer<select id="sub" style="width:100%"></select></label>
     <label>Number of subs<select id="nsubs" style="width:100%"><option>1</option><option>2</option></select></label>
     <label>Crossover <span id="xoverV"></span><input id="xover" type="range" min="50" max="180" value="90" style="width:100%"></label>
-    <button id="track">Start head tracking</button>
-    <button id="center">Recenter</button>
-    <video id="cam" playsinline muted></video>
+        <video id="cam" playsinline muted></video>
     <label>Or turn your head by hand<input id="turn" type="range" min="-180" max="180" value="0" style="width:100%"></label>
     <small>Connect wired or Bluetooth earbuds to your device first. Bluetooth can add a short delay.</small>
   </div></section>
@@ -75,6 +89,7 @@
 <footer><button id="prev">⏮</button><button id="play">▶ Play</button><button id="next">⏭</button><input id="seek" type="range" min="0" max="1000" value="0"><span id="time">0:00</span></footer>
 </div>
 <audio id="audio" crossorigin="anonymous"></audio>
+<div id="tour"><div id="hole"></div><div id="arrow"></div><div id="tip"><div id="tiptext"></div><button id="tipnext">Next</button><button id="tipskip">Skip</button></div></div>
 
 <script>
 const $ = id => document.getElementById(id), say = t => $('status').textContent = t, audio = $('audio');
@@ -88,7 +103,7 @@ for(const [id,o] of [['type',TYPES],['sub',SUBS]]) for(const k in o) $(id).add(n
 $('sub').value = '12 inch, punchy';
 
 // Mixer faders: [id, name, min, max, start, unit]
-const FADERS = [['vol','Master',0,100,70,'%'],['bass','Bass',-12,12,0,' dB'],['mid','Mid',-12,12,0,' dB'],['treble','Treble',-12,12,0,' dB'],['sublevel','Subs',0,100,60,'%'],['room','Room echo',0,100,15,'%'],['speed','Speed',50,150,100,'%']];
+const FADERS = [['vol','Master',0,100,70,'%'],['bass','Bass',-12,12,0,' dB'],['mid','Mid',-12,12,0,' dB'],['treble','Treble',-12,12,0,' dB'],['sublevel','Subs',0,100,60,'%'],['room','Room echo',0,100,15,'%'],['speed','Speed',50,150,100,'%'],['size','Hall size',3,60,18,'']];
 for(const [id,name,min,max,v] of FADERS){
   const d = document.createElement('div'); d.className='strip';
   d.innerHTML = `${name}<br><input id="${id}" type="range" min="${min}" max="${max}" value="${v}" aria-label="${name}"><output id="${id}V"></output>`;
@@ -127,23 +142,27 @@ function build(){
   chain(mono,N.subIn[0],N.subIn[1],N.subCut,N.punch,N.subGain);
   N.subPans = [0,1].map(() => { const p = panner('equalpower'), level = g(0); chain(N.subGain,level,p,N.bus); return {pan:p,level}; });
   // room echo: a short burst of decaying noise
-  const conv = ctx.createConvolver(), len = ctx.sampleRate*1.8, ir = ctx.createBuffer(2,len,ctx.sampleRate);
-  for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
-  conv.buffer = ir;
+  const conv = N.conv = ctx.createConvolver(); echo();
   const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -6; limit.ratio.value = 12;
   chain(N.bus,N.vol,limit,ctx.destination); chain(N.bus,conv,N.wet,N.vol);
   N.master = ctx.createAnalyser(); limit.connect(N.master);
   update();
 }
 
+function echo(){
+  if(!N) return;
+  const len = Math.round(ctx.sampleRate*$('size').value/10), ir = ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
+  N.conv.buffer = ir;
+}
 const set = (p,v) => p.setTargetAtTime(v,ctx.currentTime,.04);
 function update(){
-  for(const [id,,,,,unit] of FADERS) $(id+'V').textContent = $(id).value+unit;
+  for(const [id,,,,,unit] of FADERS) $(id+'V').textContent = id==='size' ? ($(id).value/10).toFixed(1)+' s' : $(id).value+unit;
   $('angleV').textContent = $('angle').value+'°'; $('distV').textContent = (+$('dist').value).toFixed(1)+' m'; $('xoverV').textContent = $('xover').value+' Hz';
   audio.playbackRate = $('speed').value/100;
   if(!ctx) return;
   const [low,pf,pg,high,roll] = TYPES[$('type').value], sub = SUBS[$('sub').value], x = +$('xover').value, count = +$('nsubs').value;
-  set(N.vol.gain, $('vol').value/70); set(N.wet.gain, $('room').value/220);
+  set(N.vol.gain, $('vol').value/70*Math.sqrt(Math.max(1,(2+roll*(+$('dist').value-2))/2))); set(N.wet.gain, $('room').value/170);
   for(const k of ['bass','mid','treble']) set(N[k].gain, +$(k).value);
   N.mains.forEach((m,i) => {
     set(m.cross.frequency, sub ? x : 10); set(m.low.frequency,low); set(m.peak.frequency,pf); set(m.peak.gain,pg); set(m.high.frequency,Math.min(high,ctx.sampleRate/2-100));
@@ -214,7 +233,7 @@ $('demo').onclick = async () => { build(); if(demoIndex===null) demoIndex = addS
 // ---------- Drawing the room and meters ----------
 const stage=$('stage'), sg=stage.getContext('2d'), vu=$('vu'), vg=vu.getContext('2d');
 const fit = c => { const w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio||1; if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){ c.width=w*r; c.height=h*r; } c.getContext('2d').setTransform(r,0,0,r,0,0); return [w,h]; };
-const scale = () => Math.min(stage.clientWidth/6.5,stage.clientHeight/5.2), OY = .7; // you sit low in the picture
+const scale = () => Math.min(stage.clientWidth/6.5,stage.clientHeight/5.2)/Math.max(1,...speakers.map(p=>Math.max(Math.abs(p.x),Math.abs(p.z))/2.3)), OY = .7; // you sit low in the picture
 const buf = new Uint8Array(2048);
 function level(a){ if(!a) return 0; a.getByteTimeDomainData(buf); let s=0; for(const x of buf) s+=((x-128)/128)**2; return Math.min(1,Math.sqrt(s/buf.length)*3); }
 function cabinet(x,y,w,h,cones,pump,label,face){
@@ -227,7 +246,7 @@ function cabinet(x,y,w,h,cones,pump,label,face){
 function draw(){
   const [w,h]=fit(stage), s=scale(), X=p=>w/2+p.x*s, Y=p=>h*OY+p.z*s;
   sg.clearRect(0,0,w,h); sg.font='12px system-ui'; sg.strokeStyle='#262626'; sg.lineWidth=1;
-  for(let m=-10;m<=10;m++){ sg.beginPath(); sg.moveTo(w/2+m*s,0); sg.lineTo(w/2+m*s,h); sg.moveTo(0,h*OY+m*s); sg.lineTo(w,h*OY+m*s); sg.stroke(); }
+  for(let m=-20;m<=20;m++){ sg.beginPath(); sg.moveTo(w/2+m*s,0); sg.lineTo(w/2+m*s,h); sg.moveTo(0,h*OY+m*s); sg.lineTo(w,h*OY+m*s); sg.stroke(); }
   const me={x:head.x,z:head.z}, type=$('type').value, cones = type==='Line arrays'?5:type==='Small radio'?1:2, pump = N?level(N.master):0;
   speakers.forEach((p,i)=>cabinet(X(p),Y(p),30,type==='Line arrays'?78:46,cones,pump,(i?'Right':'Left'),Math.atan2(X(me)-X(p),Y(p)-Y(me))));
   if(SUBS[$('sub').value]) subs.slice(0,+$('nsubs').value).forEach(p=>{ const size=28+parseInt($('sub').value)*1.6; cabinet(X(p),Y(p),size,size,1,pump,'Sub',0); });
@@ -286,7 +305,79 @@ function follow(){
   head.yaw=yaw-zero.yaw; head.pitch=pitch-zero.pitch; head.x=(raw.x-zero.x)*.03; head.z=(dist-zero.dist)*.03;
   listener();
 }
-arrange(); draw();
+// ---------- Places and seats ----------
+// speaker type, angle, metres, sub, number of subs, then bass, mid, treble, subs, echo, hall size
+const PLACES = {
+  'Recording studio':{'Mixing desk':['Studio monitors',60,2,'8 inch, tight',1,0,0,0,40,4,4]},
+  'Concert hall':{'Front row':['Line arrays',90,3,'15 inch, deep',2,2,0,1,65,28,28],'Middle':['Line arrays',60,7,'15 inch, deep',2,1,0,-1,55,48,30],
+    'Back row':['Line arrays',40,12,'15 inch, deep',2,0,-1,-4,45,70,34],'Balcony':['Line arrays',35,14,'12 inch, punchy',2,-3,0,-3,30,80,40]},
+  'Wedding hall':{'Dance floor':['PA horns',100,3,'18 inch, rumble',2,4,-1,2,80,30,18],'Head table':['PA horns',60,6,'15 inch, deep',2,1,1,0,55,40,18],'Far table':['PA horns',40,11,'15 inch, deep',2,-2,0,-4,40,62,22]},
+  'DJ and club':{'DJ booth':['Studio monitors',80,1.5,'12 inch, punchy',2,3,0,1,60,8,8],'Dance floor':['PA horns',120,2.5,'18 inch, rumble',2,6,-3,3,95,22,14],'By the door':['PA horns',30,10,'18 inch, rumble',2,5,-8,-10,75,55,16]},
+  'Kumzitz':{'At the table':['Bookshelf',110,1.5,'No sub',1,0,3,-1,0,18,9],'Across the room':['Bookshelf',50,4,'No sub',1,0,2,-3,0,34,11]},
+  'Car':{'Driver seat':['Bookshelf',130,1,'12 inch, punchy',1,4,-1,1,75,6,3]},
+  'Open air':{'Near the stage':['Line arrays',100,4,'18 inch, rumble',2,3,0,1,75,5,12],'Far back':['Line arrays',40,14,'18 inch, rumble',2,1,-2,-7,55,12,25]},
+};
+const KEYS = ['type','angle','dist','sub','nsubs','bass','mid','treble','sublevel','room','size'];
+let mine = {}; try{ mine = JSON.parse(localStorage.getItem('presets'))||{}; }catch{}
+function places(){
+  $('place').replaceChildren(...[...Object.keys(PLACES),...(Object.keys(mine).length?['My presets']:[])].map(k=>new Option(k)));
+}
+function spots(){ $('spot').replaceChildren(...Object.keys($('place').value==='My presets'?mine:PLACES[$('place').value]).map(k=>new Option(k))); }
+function apply(){
+  const own = $('place').value==='My presets', v = own ? mine[$('spot').value] : PLACES[$('place').value][$('spot').value];
+  $('forget').hidden = !own; if(!v) return;
+  (own?v.values:v).forEach((x,i)=>$(KEYS[i]).value=x);
+  arrange();
+  const a=$('angle').value/2*Math.PI/180, d=+$('dist').value;
+  subs.forEach((p,i)=>{ p.x=(i?1:-1)*(Math.sin(a)*d+.9); p.z=-Math.cos(a)*d*.55-.3; });
+  if(own){ $('xover').value=v.xover; speakers.forEach((p,i)=>Object.assign(p,v.speakers[i])); subs.forEach((p,i)=>Object.assign(p,v.subs[i])); }
+  echo(); update(); say($('place').value+': '+$('spot').value);
+}
+$('place').onchange = () => { spots(); apply(); };
+$('spot').onchange = apply;
+$('size').addEventListener('change',echo);
+$('save').onclick = () => {
+  const name = $('pname').value.trim(); if(!name){ say('Type a name for your preset first.'); return; }
+  mine[name] = {values:KEYS.map(k=>$(k).value), xover:$('xover').value, speakers:speakers.map(p=>({...p})), subs:subs.map(p=>({...p}))};
+  let kept=true; try{ localStorage.setItem('presets',JSON.stringify(mine)); }catch{ kept=false; }
+  places(); $('place').value='My presets'; spots(); $('spot').value=name; $('forget').hidden=false; $('pname').value='';
+  say(kept?'Saved: '+name:'Saved until you close the page.');
+};
+$('forget').onclick = () => { delete mine[$('spot').value]; try{ localStorage.setItem('presets',JSON.stringify(mine)); }catch{} places(); spots(); apply(); };
+
+// ---------- Minimize panels ----------
+for(const sec of document.querySelectorAll('main>section')){
+  const b=document.createElement('button'); b.textContent='–'; b.setAttribute('aria-label','Minimize'); sec.querySelector('h2').appendChild(b);
+  b.onclick = () => { const m=sec.classList.toggle('min'); b.textContent=m?'+':'–';
+    document.querySelector('main').classList.toggle('noL',$('music').classList.contains('min'));
+    document.querySelector('main').classList.toggle('noR',$('gear').classList.contains('min')); };
+}
+
+// ---------- Guide ----------
+const STEPS = [['#demo','Start here. Play the demo tune, or add your own songs above it.'],
+  ['#track','This is head tracking. Tap it, choose Allow, then look straight ahead and tap Recenter.'],
+  ['#presets','Choose a place and where you sit. Change anything you like, then save it as your own.'],
+  ['#stage','Drag the speakers and subs to move them around you.'],
+  ['#mixer','Shape the sound here. Tap – on any panel to minimize it.']];
+let step=0;
+function guide(){
+  const [sel,text]=STEPS[step], el=document.querySelector(sel); el.scrollIntoView({block:'nearest'});
+  const r=el.getBoundingClientRect(), tip=$('tip'), below=r.top+r.height/2<innerHeight/2;
+  $('tour').style.display='block'; $('tiptext').textContent=(step+1)+' of '+STEPS.length+'. '+text; $('tipnext').textContent=step===STEPS.length-1?'Done':'Next';
+  Object.assign($('hole').style,{left:r.left-4+'px',top:r.top-4+'px',width:r.width+8+'px',height:r.height+8+'px'});
+  const x=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,r.left+r.width/2-tip.offsetWidth/2)), room=below?r.bottom+56:r.top-56-tip.offsetHeight;
+  tip.style.left=x+'px'; tip.style.top=Math.max(8,Math.min(innerHeight-tip.offsetHeight-8,room))+'px';
+  $('arrow').textContent=below?'⬆':'⬇'; $('arrow').style.left=r.left+r.width/2-22+'px'; $('arrow').style.top=(below?r.bottom+6:r.top-52)+'px';
+  $('arrow').style.color='#fff';
+}
+const done = () => { $('tour').style.display='none'; try{ localStorage.setItem('toured','1'); }catch{} };
+$('tipnext').onclick = () => { if(++step<STEPS.length) guide(); else done(); };
+$('tipskip').onclick = done;
+$('help').onclick = () => { document.querySelectorAll('main>section.min h2 button').forEach(b=>b.click()); step=0; guide(); };
+
+places(); spots(); arrange(); apply(); say('Put on your earbuds, then pick a song.'); draw();
+let seen=false; try{ seen=localStorage.getItem('toured'); }catch{}
+if(!seen) setTimeout(guide,300);
 </script>
 </body>
 </html>
