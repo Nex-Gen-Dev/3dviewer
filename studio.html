@@ -43,7 +43,6 @@
   #list:empty{display:none}
   #list button{display:block;width:100%;text-align:left;margin-bottom:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   #list button.on{border-color:var(--amber);color:var(--amber-hi)}
-  #yt:empty{display:none} #yt iframe{width:100%;aspect-ratio:16/9;border:0}
   #stagebox{display:flex;flex-direction:column;overflow:hidden}
   #presets{display:flex;flex-wrap:wrap;gap:8px;padding:10px 11px;border-bottom:1px solid var(--border);align-items:center;color:var(--text-2)}
   #presets input{flex:1;min-width:120px}
@@ -70,6 +69,7 @@
   main>section.min h2 button{font-size:16px}
   main.noL{grid-template-columns:48px minmax(0,1fr) 247px} main.noR{grid-template-columns:247px minmax(0,1fr) 48px} main.noL.noR{grid-template-columns:48px minmax(0,1fr) 48px}
   #cam{position:fixed;right:14px;bottom:76px;width:132px;transform:scaleX(-1);border:1px solid var(--amber-deep);border-radius:10px;z-index:10;box-shadow:0 8px 20px #000}
+  #cam{touch-action:none;cursor:move}
   #cam.off{opacity:0;pointer-events:none;width:2px}
   #tour{position:fixed;inset:0;z-index:30;display:none}
   #hole{position:fixed;border:2px solid var(--amber);border-radius:12px;box-shadow:0 0 0 200vmax rgba(10,7,5,.76)}
@@ -85,15 +85,11 @@
 <header><button id="home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Home</button><b><svg viewBox="0 0 24 24"><path d="M2 12h3l2-6 3 14 3-16 3 12 2-4h4"/></svg>Sound Studio</b><span id="status">Put on your earbuds, then pick a song.</span><button id="track"><i></i>Start head tracking</button><button id="center">Recenter</button><button id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 115 2c-1.500 1-2 1.500-2 3M12 17.500v.1"/></svg>Guide</button></header>
 <main>
   <section id="music"><h2>Music</h2><div class="body">
-    <label class="file">Add songs from this device<input id="files" type="file" accept="audio/*" multiple hidden></label>
-    <button id="demo"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Play the demo tune</button>
+    <label class="file">Upload your own music<input id="files" type="file" accept="audio/*" multiple hidden></label>
+    <button id="demo"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Play a demo tune</button>
     <div id="list"></div>
     <input id="url" type="text" placeholder="Direct audio link (.mp3)">
     <button id="addurl">Add link</button>
-    <input id="ytlink" type="text" placeholder="YouTube link">
-    <button id="addyt">Show YouTube player</button>
-    <small>YouTube plays normally. The speakers and head tracking do not change its sound.</small>
-    <div id="yt"></div>
   </div></section>
 
   <section id="stagebox"><h2>Room, seen from above. Drag the speakers and subs.</h2><div id="presets"><label>Place <select id="place"></select></label><label>Where you sit <select id="spot"></select></label>
@@ -217,22 +213,20 @@ $('turn').oninput = () => { head.yaw = $('turn').value*Math.PI/180; listener(); 
 // ---------- Songs ----------
 const songs = []; let now = -1;
 function addSong(name,src){ songs.push({name,src}); const b=document.createElement('button'), i=songs.length-1; b.textContent=name; b.onclick=()=>start(i); $('list').appendChild(b); return i; }
-function start(i){
-  if(!songs[i]) return;
-  build(); now = i; audio.src = songs[i].src; update();
+let asked = 0;
+async function start(i){
+  const song = songs[i]; if(!song) return;
+  build(); const mine = ++asked;
+  song.src ||= await makeDemo(song.tune);
+  if(mine !== asked) return; // another song was picked meanwhile
+  now = i; audio.src = song.src; update();
   [...$('list').children].forEach((b,j)=>b.classList.toggle('on',j===i));
   audio.play().then(()=>say('Playing: '+songs[i].name)).catch(()=>say('That song could not be played.'));
 }
 $('files').onchange = e => { const added=[...e.target.files].map(f=>addSong(f.name,URL.createObjectURL(f))); if(added.length) start(added[0]); e.target.value=''; };
 $('addurl').onclick = () => { const u=$('url').value.trim(); if(!/^https:\/\//.test(u)){ say('Paste a link that starts with https://'); return; } start(addSong(u.split('/').pop()||u,u)); };
 audio.onerror = () => say('That link does not allow this page to use its sound. Download the song and add it instead.');
-$('addyt').onclick = () => {
-  const m = $('ytlink').value.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/);
-  if(!m){ say('That does not look like a YouTube video link.'); return; }
-  audio.pause(); const f=document.createElement('iframe'); f.src='https://www.youtube-nocookie.com/embed/'+m[1]; f.allow='autoplay; encrypted-media; fullscreen'; f.title='YouTube player';
-  $('yt').replaceChildren(f);
-};
-$('play').onclick = () => { if(now<0){ songs.length ? start(0) : $('demo').click(); return; } build(); audio.paused ? audio.play() : audio.pause(); };
+$('play').onclick = () => { if(now<0){ start(0); return; } build(); audio.paused ? audio.play() : audio.pause(); };
 const playLabel = on => $('play').innerHTML = `<svg class="solid" viewBox="0 0 24 24"><path d="${on?'M8 5v14M16 5v14':'M7 4l13 8-13 8z'}"/></svg>${on?'Pause':'Play'}`;
 audio.onplay = () => playLabel(true); audio.onpause = () => playLabel(false); playLabel(false);
 $('prev').onclick = () => start((now-1+songs.length)%songs.length);
@@ -242,15 +236,26 @@ const mmss = s => Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 audio.ontimeupdate = () => { $('time').textContent = mmss(audio.currentTime); if(audio.duration) $('seek').value = audio.currentTime/audio.duration*1000; paint(); };
 $('seek').oninput = () => { if(audio.duration) audio.currentTime = $('seek').value/1000*audio.duration; };
 
-// An original little tune in a freygish scale, generated here so it needs no download
-let demoIndex = null;
-async function makeDemo(){
-  const rate=22050, beat=.3, notes=[0,1,4,5,7,5,4,1,0,4,7,8,7,5,4,4,7,10,8,7,5,8,7,5,4,1,4,1,0,0,0,0];
-  const O = new OfflineAudioContext(2,rate*beat*notes.length,rate);
-  const tone = (hz,t,d,v,type,pan) => { const o=O.createOscillator(),a=O.createGain(),p=O.createStereoPanner(); o.type=type; o.frequency.setValueAtTime(hz,t); a.gain.setValueAtTime(v,t); a.gain.exponentialRampToValueAtTime(.001,t+d); p.pan.value=pan; o.connect(a).connect(p).connect(O.destination); o.start(t); o.stop(t+d); };
-  notes.forEach((n,i)=>{ const t=i*beat; tone(293.66*2**(n/12),t,beat*1.4,.22,'triangle',-.5);
-    if(i%2===0){ const k=O.createOscillator(),a=O.createGain(); k.frequency.setValueAtTime(130,t); k.frequency.exponentialRampToValueAtTime(40,t+.18); a.gain.setValueAtTime(.6,t); a.gain.exponentialRampToValueAtTime(.001,t+.25); k.connect(a).connect(O.destination); k.start(t); k.stop(t+.26); }
-    else [0,4,7].forEach(c=>tone(146.83*2**(c/12),t,.15,.08,'sawtooth',.5)); });
+// Original demo tunes, generated here so nothing needs downloading.
+// beat = seconds per note, root = Hz, drum: hit every n notes (0 = none), chords: play them between the drums
+const TUNES = {
+  'Simcha DJ set':{beat:.23, root:329.63, lead:'square', drum:2, chords:true, bass:true, notes:[0,0,3,5,7,7,7,8,7,5,3,5,7,0,0,0,8,8,7,5,7,7,5,3,5,3,2,3,0,0,7,0,12,12,10,8,7,8,10,7,8,7,5,3,2,3,0,0]},
+  'Heartfelt ballad':{beat:.6, root:261.63, lead:'sine', drum:0, chords:false, bass:true, notes:[0,4,7,7,9,7,5,4,5,9,12,11,9,7,7,7,4,5,7,9,7,4,2,2,4,5,4,2,0,0,0,0]},
+  'Wedding hora':{beat:.26, root:293.66, lead:'sawtooth', drum:2, chords:true, bass:true, notes:[0,1,4,5,7,7,8,7,5,4,5,7,4,4,4,4,7,8,10,8,7,5,4,5,4,1,0,1,0,0,0,0]},
+  'Shabbos niggun':{beat:.5, root:220, lead:'triangle', drum:0, chords:false, bass:true, notes:[0,3,5,7,7,5,3,5,7,10,8,7,5,3,2,0,7,8,10,12,10,8,7,7,5,7,8,5,3,2,0,0]},
+  'Left and right check':{beat:.5, root:440, lead:'triangle', drum:0, chords:false, sides:true, notes:[0,0,0,0,7,7,7,7,0,0,0,0,7,7,7,7]},
+};
+const songsFromTunes = () => Object.entries(TUNES).forEach(([name,tune]) => { songs[addSong(name,null)].tune = tune; });
+async function makeDemo(T){
+  const rate=22050, {beat,notes}=T;
+  const O = new OfflineAudioContext(2,Math.ceil(rate*beat*notes.length),rate);
+  const tone = (hz,t,d,v,type,pan) => { const o=O.createOscillator(),a=O.createGain(),p=O.createStereoPanner(); o.type=type; o.frequency.setValueAtTime(hz,t); a.gain.setValueAtTime(.001,t); a.gain.linearRampToValueAtTime(v,t+.02); a.gain.exponentialRampToValueAtTime(.001,t+d); p.pan.value=pan; o.connect(a).connect(p).connect(O.destination); o.start(t); o.stop(t+d); };
+  notes.forEach((n,i)=>{ const t=i*beat, side = T.sides ? (Math.floor(i/4)%2 ? 1 : -1) : -.5;
+    tone(T.root*2**(n/12),t,beat*1.4,T.lead==='square'||T.lead==='sawtooth'?.09:T.root<100?.6:.24,T.lead,side);
+    if(T.bass && i%4===0) tone(T.root/4*2**((n%12)/12),t,beat*3,.3,'sine',0);
+    if(T.lead==='sawtooth' || T.lead==='square') tone(T.root*2**(n/12)*1.003,t,beat,.02,'sine',.4);
+    if(T.drum && i%T.drum===0){ const k=O.createOscillator(),a=O.createGain(); k.frequency.setValueAtTime(130,t); k.frequency.exponentialRampToValueAtTime(40,t+.18); a.gain.setValueAtTime(.6,t); a.gain.exponentialRampToValueAtTime(.001,t+.25); k.connect(a).connect(O.destination); k.start(t); k.stop(t+.26); }
+    else if(T.chords) [0,4,7].forEach(c=>tone(T.root/2*2**(c/12),t,.15,.07,'sawtooth',.5)); });
   const b = await O.startRendering(), n=b.length, v=new DataView(new ArrayBuffer(44+n*4));
   const str=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
   str(0,'RIFF'); v.setUint32(4,36+n*4,true); str(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,2,true); v.setUint32(24,rate,true); v.setUint32(28,rate*4,true); v.setUint16(32,4,true); v.setUint16(34,16,true); str(36,'data'); v.setUint32(40,n*4,true);
@@ -258,7 +263,8 @@ async function makeDemo(){
   for(let i=0;i<n;i++){ v.setInt16(44+i*4,Math.max(-1,Math.min(1,L[i]))*32767,true); v.setInt16(46+i*4,Math.max(-1,Math.min(1,R[i]))*32767,true); }
   return URL.createObjectURL(new Blob([v],{type:'audio/wav'}));
 }
-$('demo').onclick = async () => { build(); if(demoIndex===null) demoIndex = addSong('Demo tune', await makeDemo()); start(demoIndex); };
+songsFromTunes();
+$('demo').onclick = () => start(0);
 
 // ---------- Drawing the room and meters ----------
 const stage=$('stage'), sg=stage.getContext('2d'), vu=$('vu'), vg=vu.getContext('2d');
@@ -333,6 +339,16 @@ stage.onpointerdown = e => {
 stage.onpointermove = e => { if(held){ Object.assign(held,metres(e)); update(); } };
 stage.onpointerup = stage.onpointercancel = () => held=null;
 
+// ---------- Camera picture: drag to move, double-tap to resize ----------
+{ const v=$('cam'), sizes=[132,220,96]; let grab=null, lastTap=0, size=0;
+  const keepIn = (x,y) => { v.style.left=Math.max(0,Math.min(innerWidth-v.offsetWidth,x))+'px'; v.style.top=Math.max(0,Math.min(innerHeight-v.offsetHeight,y))+'px'; v.style.right=v.style.bottom='auto'; };
+  v.addEventListener('pointerdown',e=>{ e.preventDefault(); const r=v.getBoundingClientRect(); grab={x:e.clientX-r.left,y:e.clientY-r.top}; v.setPointerCapture(e.pointerId);
+    if(e.timeStamp-lastTap<350){ size=(size+1)%sizes.length; v.style.width=sizes[size]+'px'; keepIn(r.left,r.top); } lastTap=e.timeStamp; });
+  v.addEventListener('pointermove',e=>{ if(grab) keepIn(e.clientX-grab.x,e.clientY-grab.y); });
+  for(const n of ['pointerup','pointercancel']) v.addEventListener(n,()=>grab=null);
+  addEventListener('resize',()=>{ if(v.style.left) keepIn(parseFloat(v.style.left),parseFloat(v.style.top)); });
+}
+
 // ---------- Head tracking ----------
 let landmarker, zero=null, raw=null, last=-1, looping=0;
 $('center').onclick = () => { zero = raw && {...raw}; head.yaw = head.pitch = head.x = head.z = 0; $('turn').value=0; listener(); };
@@ -355,7 +371,7 @@ $('track').onclick = async () => {
         baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},
         runningMode:'VIDEO',numFaces:1,outputFacialTransformationMatrixes:true});
     })(),60,'Loading the head tracker');
-    $('track').classList.add('live'); $('track').disabled=false; say('Head tracking is on.');
+    $('track').classList.add('live'); $('track').disabled=false; say('Head tracking is on. Drag your picture to move it.');
     // wait for each look to finish before the next, so the screen stays responsive
     if(!looping) { looping=true; } const run = ++looping; const loop = () => { if(run!==looping) return; try{ follow(); }catch(err){ console.error(err); say('Head tracking stopped. Reload the page to try again.'); return; } setTimeout(loop,60); };
     loop();
@@ -440,7 +456,7 @@ for(const sec of document.querySelectorAll('main>section')){
 }
 
 // ---------- Guide ----------
-const STEPS = [['#demo','Start here. Play the demo tune, or add your own songs above it.'],
+const STEPS = [['#demo','Start here. Play a demo tune, or upload your own music above it.'],
   ['#track','This is head tracking. Tap it, choose Allow, then look straight ahead and tap Recenter.'],
   ['#presets','Choose a place and where you sit. Change anything you like, then save it as your own.'],
   ['#stage','Drag the speakers and subs to move them around you.'],
