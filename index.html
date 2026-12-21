@@ -33,7 +33,7 @@
   #cam{position:fixed;right:14px;bottom:calc(14px + var(--lift));width:180px;touch-action:none;cursor:move;z-index:5;transform:scaleX(-1);border-radius:10px;border:1px solid var(--amber-deep);box-shadow:0 8px 20px #000;display:none}
 
   /* home: choose where to go */
-  #choose{position:fixed;inset:0;z-index:15;overflow:auto;display:grid;grid-template-columns:repeat(4,minmax(0,310px));gap:22px;justify-content:center;align-content:center;align-items:stretch;padding:24px;
+  #choose{position:fixed;inset:0;z-index:15;overflow:auto;display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(4,minmax(0,310px));gap:22px;justify-content:center;align-content:center;align-items:stretch;padding:24px;
     background:radial-gradient(ellipse at 50% 55%,rgba(232,165,88,.16),transparent 65%),var(--bg)}
   #choose h1{grid-column:1/-1;text-align:center;font-weight:600;font-size:34px;margin:0 0 30px;color:var(--text)}
   #choose h1:after{content:"";display:block;width:160px;height:7px;margin:14px auto 0;background:radial-gradient(circle,var(--amber-hi) 2.5px,transparent 3.5px),linear-gradient(90deg,transparent,var(--amber),transparent) center/100% 1px no-repeat}
